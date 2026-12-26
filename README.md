@@ -1,0 +1,229 @@
+# ZestStepper
+
+ZestStepper is a pattern-based music production program for Linux, written in Rust with an iced interface. Songs are made from step patterns, notes, audio clips and automation, arranged on a timeline and mixed on mixer tracks with effects and plugins.
+
+Version 0.1.0. It has not been released, and there are no packages.
+
+## What it does
+
+| Part | Contents |
+| --- | --- |
+| Rack | Channels with step buttons, volume, pan, mute, solo, swing, groups and cut groups. Patterns of up to 512 steps, with a shorter repeat per channel if wanted. A graph for the properties of the steps. Random and evenly spaced fills. Arpeggiator, note echo, key range and transposition per channel. A channel can play other channels too |
+| Notes | Drawing, selecting, cutting, chords, chord progressions, scales, quantise, humanise, strum, arpeggio, legato, chop, join, reverse, mirror, mute. The name of the chord under the playhead or selection. Velocity, pan, fine pitch, chance, release, cutoff, resonance and two free controls per note. Slide notes. Notes of other channels can be seen and edited. [Scripts](docs/scripts.md) that change notes |
+| Song | Pattern, audio and automation clips, loop range, markers, time signature changes, several arrangements. Song tracks can be grouped, locked and folded. Clips can be started by hand or from MIDI pads |
+| Audio | Pitch, speed, length in beats, fades, crossfades and reverse per clip. Finding the tempo of a sound. Rendering a clip or a pattern to audio. An editor for sound files with pitch correction by hand and a split into drums and the rest. A split into drums, bass, vocals and the rest with `demucs` |
+| Mixer | Up to 500 tracks and a master, 25 effects per track, sends before or after the fader, sidechains, latency compensation, stereo width, polarity. Tracks can be frozen. Presets for whole tracks. Own input and output ports per track. External inserts with a measured round trip. Several outputs per plugin. Work is shared between processor cores in heavy projects |
+| Automation | Linear, hold and bent segments for tempo, swing, the mixer, sends and every device or plugin parameter, in the song or inside a pattern. Knob movements can be recorded. Curves can be drawn with a formula. Modulators: six wave shapes, the level of a mixer track, or a value of the last note of a channel |
+| Recording | Notes from MIDI keyboards and the typing keyboard, on top of the old notes or in their place. Sound from one input, or from several at once on their own tracks, with takes over a loop and punch-in. Count-in. Notes played without recording can be written afterwards |
+| MIDI | Import and export of MIDI files. Knobs of a MIDI controller can be linked to parameters. [Controller scripts](docs/controllers.md) for controllers with lights and pages. Channels can play external instruments |
+| Export | WAV, FLAC, Ogg Vorbis, Opus and MP3 of the song, the loop or one pattern, with a file per mixer track if wanted. Fixed peak or loudness. DAWproject files |
+| Analysis | Spectrum, oscilloscope, stereo picture, loudness, tuner |
+
+Instruments: Sampler, Slicer, Drum Synth, Synth, FM Synth, Wavetable Synth, Additive Synth, Plucked String, Granular Player, SoundFont Player, SFZ Player, MIDI Out, Drum Pads, Patch.
+
+Effects: Equaliser, Filter, Compressor, Limiter, Gate, Multiband Compressor, Transient Shaper, Delay, Multi-tap Delay, Reverb, Convolution Reverb, Chorus, Flanger, Phaser, Tremolo, Step Gate, Stutter, Pitch Shifter, Frequency Shifter, Pitch Correction, Vocoder, Amplifier, Distortion, Bit Crusher, Stereo, Gain, Patch.
+
+A Patch holds up to 64 instruments and effects with their own wires, key ranges and velocity ranges. Drum Pads are a patch shown as pads.
+
+Plugins: CLAP, VST3, VST2, LV2 and LADSPA. Each plugin runs in its own process. When one stops, the rest keeps playing and the plugin can be started again. Presets for plugins can be saved and loaded in ZestStepper. A plugin that has its own tempo knob can follow the tempo of the song: tick "Song tempo" on its page.
+
+[docs/plan.md](docs/plan.md) lists what is not done.
+
+## With ZestBay and ZestKeys
+
+Neither program is required.
+
+| Installed | Result |
+| --- | --- |
+| [ZestBay](https://github.com/lemonxah/zestbay) | ZestStepper sends its tempo and time signature to ZestBay. ZestBay's plugins follow play, stop and position.<br>ZestStepper's commands can be bound to keys, OSC and the tray in ZestBay.<br>Connections that ZestBay's exclusive mode removes are made again through ZestBay.<br>ZestBay's extra plugin folders are scanned, and its plugin presets are offered.<br>A project can name a ZestBay session. ZestStepper asks whether to switch when the project is opened.<br>The plugins of a mixer track can be moved to ZestBay |
+| ZestKeys | Its instruments are listed in their own group in the browser. ZestKeys Drums shows the drum names on the keys in the note editor.<br>The template "ZestKeys band" starts a project with its drums, bass, piano and strings.<br>The plugin's page chooses its factory presets, by name if the installed ZestKeys provides the names and by number if not.<br>The tempo knobs of ZestKeys Guitar and ZestKeys Synth follow the song. This can be switched off on the plugin's page |
+
+## Requirements
+
+- PipeWire with its JACK library, or a JACK server
+- X11 or XWayland for plugin windows
+- lilv for LV2 plugins
+- `ffmpeg` for export as Ogg Vorbis, Opus or MP3. For MP3, `lame` is used when it is installed. WAV and FLAC need neither
+- `demucs` for the split into drums, bass, vocals and the rest
+
+To build:
+
+- Rust 1.97 or later
+- `just`
+- Development files for JACK, lilv and X11
+- The ZestBay repository in a folder named `zestbay` beside this one, with the crates `zest-host` and `zest-host-ipc` in it. The plugin hosting code lives there
+
+## Build and run
+
+```sh
+just build
+just run
+```
+
+`just install` copies the program into `/usr` with `sudo`. `just uninstall` removes it. `just` lists all commands.
+
+```
+zeststepper [--no-audio] [PROJECT]
+zeststepper do COMMAND
+```
+
+`PROJECT` is a `.zeststep` project, a `.dawproject` file or a MIDI file. `--no-audio` runs without a sound server.
+
+`do` sends a command to the ZestStepper that is running, for example `zeststepper do play`. `zeststepper do list` lists the commands. They can be bound to keys of the desktop.
+
+## First song
+
+1. Click steps in the rack. Press Space to play.
+2. Press the knob button at the end of a channel's row to open its instrument. Presets are at the top right.
+3. Choose a channel and press F6 to write notes.
+4. Press F4 or the plus button beside the pattern list for the next pattern, type its name and press Enter.
+5. Click in the song to place the pattern. Choose Song at the top to play the arrangement.
+6. Press F7 for the mixer and add effects to a track.
+7. Press Ctrl+S to save and Ctrl+E to export.
+
+Right-click a knob to type a value, automate it or link it to a MIDI controller. F1 lists all keys, and they can be changed there.
+
+Sounds, devices, plugins and patterns can be dragged from the browser to the song, the rack, a mixer track or a drum pad. This also works between two windows. The star beside a row puts it at the top of the browser. Right-click a row to give it tags. The search finds tags too.
+
+## Patterns
+
+A pattern holds the steps and notes of all channels. It gets longer in whole bars when notes need it.
+
+| Keys | Action |
+| --- | --- |
+| F4 | Go to the next empty pattern and name it. A new one is made when none is left |
+| Ctrl+F4 | The same without asking for a name |
+| Shift+F4 | Go to the first empty pattern |
+| F2 | Name and colour the pattern. Press F2 again for another colour |
+| + and - on the number pad | Next and previous pattern |
+| 1 to 9 on the number pad | Pattern 1 to 9 |
+| Ctrl+Shift+C | Copy the pattern |
+| Ctrl+Shift+Insert | Insert an empty pattern before this one |
+| Ctrl+Shift+Delete | Remove the pattern |
+| Ctrl+Shift+Up, Ctrl+Shift+Down | Move the pattern in the list |
+| Ctrl+Shift+V | Give the selected clips their own copy of their pattern |
+| Shift+L | Switch between playing the pattern and the song |
+
+A pattern counts as empty when it has no notes, no automation and still its first name.
+
+Right-click the pattern list, or a pattern in the browser, for splitting by channel, transposing and selecting its clips in the song. Splitting keeps the original pattern and its clips. Transposing leaves channels with plain steps as they are.
+
+A click on a clip in the song chooses it for the pencil. A double click on a pattern clip opens its notes, or the rack when it has only steps.
+
+## Swing and step values
+
+"Song swing" above the rack delays every second step in all channels. The box beside it belongs to the selected channel and has its name and colour. "Swing share" is how much of the song's swing the channel takes. "Step values" shows a graph below the rack for velocity, pan and other values of each step. A channel with written notes has "Open notes" there instead. Its values are below the notes.
+
+## Changing an effect during a pattern
+
+1. Right-click the name of the channel and choose "Give it its own mixer track", if it shares one.
+2. Press F7, choose the track and add the effect, for example Flanger. Click the effect to open its knobs.
+3. Right-click a knob and choose "Automate in this pattern". The curve is on the Motion page.
+4. Double-click the curve to add a point. Drag points to move them. Drag the small circle between two points to bend the line. Right-click a point to remove it.
+
+The curve starts again with every repeat of the pattern. "Automate in the song" makes a clip in the song instead, which can be longer than the pattern.
+
+## Automation from a formula
+
+Right-click an automation clip and choose "Draw with a formula". The formula is calculated along the clip and has to give a value from 0.0 to 1.0.
+
+| Name | Value |
+| --- | --- |
+| `x` | Position in the clip, 0.0 to 1.0 |
+| `beat`, `bar` | Position in beats and in bars |
+| `y` | The old value at this place |
+| `sine(t)`, `saw(t)`, `triangle(t)`, `square(t)` | One wave for each whole step of `t`, 0.0 to 1.0 |
+| `noise(t)` | A random value for each whole step of `t` |
+
+`sine(beat) * x` is a wave per beat that grows. `min`, `max`, `abs`, `sqrt`, `if` and the other parts of [Rhai](https://rhai.rs/book/) work too.
+
+## Free controls of notes
+
+Every note has the values Free control X and Free control Y, from -1.0 to 1.0. They do nothing until a knob is linked to them:
+
+1. Right-click the knob and choose "Add a modulator". Its settings are on the Motion page.
+2. There, choose "Last note of a channel" as its source, then the channel and the value: velocity, key, pan, X or Y.
+3. In Notes, press "Velocity" and choose Free control X or Y. Draw the values below the notes.
+
+This works for any knob, including those of plugins and the mixer. "Glide" smooths the steps between notes. Notes that sound together share the value of the last one.
+
+## Recording sound
+
+1. Switch on the record button and the microphone button.
+2. Press Space. Without a loop, recording goes on until it is stopped.
+3. With a loop, every pass becomes a take. The last take is heard and the others lie below it, muted. Right-click a take with the select tool and choose "Hear this take here" to swap. Cut a take first to swap only a part.
+4. To record only one place, mark it as the loop, right-click the ruler and choose "Record only inside the loop". The song then plays from before the loop to after it.
+
+### Several inputs at once
+
+1. Select a mixer track, press "In" and choose where its sound comes from.
+2. Press R on the track. Repeat for the other tracks.
+3. Switch on the record button and the microphone button, and press Space.
+
+Each track with R switched on is recorded to its own clip. When no track has it, the input from the settings is recorded.
+
+"Hear it on this track" in the menu of the source switches off the sound of the input on that track. The recording does not change.
+
+## External instruments and effects
+
+MIDI Out sends the notes of a channel to the port `midi_out`. Connect it to a MIDI interface or another program with ZestBay or any other patchbay. All MIDI Out channels share the port and are told apart by their MIDI channel.
+
+"Out" and "In" on a mixer track add ports for that track, named after it. The sound of an external instrument comes back through "In".
+
+The effect External Insert sends the sound of a track to an external effect and takes it back:
+
+1. Choose "Send to" and "Comes back from", or connect the ports with a patchbay.
+2. Press "Measure the round trip". ZestStepper plays a click through the effect and sets the delay, so that the track stays in time with the others.
+
+Measure again after changing the buffer size. When nothing is connected to the return, the sound passes unchanged.
+
+"Move the plugins to ZestBay" in the menu of a mixer track loads the track's plugins in ZestBay, connects them, and puts an External Insert in their place. The values of the parameters are moved. Other plugin state, such as a loaded file, is not. Undo brings the plugins back here and leaves those in ZestBay.
+
+## Files
+
+| Path | Contents |
+| --- | --- |
+| `~/.config/zeststepper/settings.json` | Settings |
+| `~/.cache/zeststepper/plugins.json` | Plugins found by the last scan |
+| `~/.local/state/zeststepper/autosave.zeststep` | Automatic copy of unsaved work |
+| `~/.local/share/zeststepper/presets` | Your presets for devices, patches and mixer tracks |
+| `~/.local/share/zeststepper/scripts` | Your note scripts |
+| `~/.local/share/zeststepper/controllers` | Your controller scripts |
+| `~/.local/share/zeststepper/templates` | Your project templates |
+| `~/.local/share/zeststepper/recordings` | Recorded and rendered audio |
+
+A `.zeststep` file is a zip with the project as JSON, the plugin states and the samples. The last ten versions of a project are kept in a folder beside it that ends in `.backups`.
+
+The palette "zesthue" follows the colours of the desktop when zesthue is installed.
+
+## Limits
+
+- Slide notes do not work with MIDI Out.
+- Release, cutoff and resonance per note work with built-in instruments that have these controls. Cutoff and resonance need the filter of the instrument.
+- Pan, fine pitch and slides per note reach CLAP and VST3 plugins that support them. Other plugins receive key and velocity.
+- The SFZ Player reads the common opcodes and skips the rest.
+- VST3 plugins do not receive program changes, so the program stepper does nothing for them.
+- ZestBay presets carry parameter values. Presets that also have a state file lose that part.
+- A patch cannot contain another patch.
+- MIDI Out and external inserts are not part of exports. Record their sound first.
+- Exports play the devices of frozen tracks, not the frozen recording.
+- Tempo detection can report half or double the tempo. Adjust the length in beats of the clip in that case.
+- DAWproject files do not carry swing, note chance, arpeggios, automation inside patterns, reversed clips, stereo width, or the settings of LV2, LADSPA and VST2 plugins. A message lists what was left out. Automation inside clips is also left out when such a file is opened.
+- Tracks that depend on each other are processed one after the other. More cores help only with independent tracks. This can be switched off in the settings.
+- The split into drums and the rest leaves much of the other instruments in the drums. In three test songs the drums came out about as loud as what remained of the other instruments, where `demucs` left them 8 dB below in the one compared. The part without the drums is cleaner.
+- Stretching keeps the attacks of drums. Long tones can flutter slightly.
+- The supplied controller scripts follow the manuals of the controllers and were tested with a program that behaves like them, not with the controllers themselves.
+
+## Tests
+
+```sh
+just test
+just lint
+just test-installed
+```
+
+`just test-installed` loads the plugins installed on the machine.
+
+## Licence
+
+GPL-3.0-only, see [LICENSE](LICENSE). `crates/plugin-host` is under the MIT licence, see [its licence](crates/plugin-host/LICENSE). Songs made with ZestStepper belong to the person who made them.

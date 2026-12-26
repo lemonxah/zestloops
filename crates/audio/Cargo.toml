@@ -1,0 +1,20 @@
+[package]
+name = "zeststepper-audio"
+description = "Sound card access, sample files and WAV export"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+hound.workspace = true
+jack.workspace = true
+jack-sys.workspace = true
+libc.workspace = true
+log.workspace = true
+rtrb.workspace = true
+serde.workspace = true
+symphonia.workspace = true
+
+[lints]
+workspace = true

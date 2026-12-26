@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=ZestStepper
+Comment=Make music with patterns, notes, samples and plugins
+Exec=zeststepper %f
+Icon=zeststepper
+Terminal=false
+Categories=AudioVideo;Audio;Sequencer;Midi;
+Keywords=music;sequencer;drum;synth;sampler;mixer;midi;
+MimeType=application/x-zeststepper;audio/midi;audio/x-midi;
+StartupWMClass=zeststepper
