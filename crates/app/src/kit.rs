@@ -70,6 +70,11 @@ fn turned(event: &Event) -> Option<Event> {
     Some(Event::Mouse(mouse::Event::WheelScrolled { delta }))
 }
 
+pub fn dot<'a>(color: Color) -> Element<'a, Message> {
+    let style = move |_: &Theme| container::Style { background: Some(color.into()), border: iced::border::rounded(4), ..container::Style::default() };
+    container(iced::widget::space::horizontal().width(8)).width(8).height(8).style(style).into()
+}
+
 pub fn tip<'a>(content: impl Into<Element<'a, Message>>, hint: impl Into<String>) -> Element<'a, Message> {
     let hint: String = hint.into();
     if hint.is_empty() {

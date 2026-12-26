@@ -59,6 +59,8 @@ impl Meter {
 pub struct Shared {
     pub playing: AtomicBool,
     pub recording: AtomicBool,
+    pub waiting: AtomicBool,
+    pub counting: AtomicBool,
     pub tick: AtomicF64,
     pub seconds: AtomicF64,
     pub bpm: AtomicF64,
@@ -68,6 +70,8 @@ pub struct Shared {
     pub overruns: AtomicU32,
     pub latency: AtomicU32,
     pub voices: AtomicU32,
+    pub midi: AtomicU32,
+    pub keys: [AtomicU64; 2],
 }
 
 impl Shared {
@@ -77,6 +81,16 @@ impl Shared {
         new.beats.store(4, Relaxed);
         new.unit.store(4, Relaxed);
         Arc::new(new)
+    }
+
+    pub fn press(&self, key: u8, on: bool) {
+        let (keys, bit) = (&self.keys[key as usize >> 6 & 1], 1u64 << (key & 63));
+        if on { keys.fetch_or(bit, Relaxed) } else { keys.fetch_and(!bit, Relaxed) };
+    }
+
+    pub fn pressed_keys(&self) -> u128 {
+        let [low, high] = &self.keys;
+        low.load(Relaxed) as u128 | (high.load(Relaxed) as u128) << 64
     }
 
     pub fn is_playing(&self) -> bool {

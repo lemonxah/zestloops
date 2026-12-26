@@ -8,13 +8,13 @@ Version 0.1.0. It has not been released, and there are no packages.
 
 | Part | Contents |
 | --- | --- |
-| Rack | Channels with step buttons, volume, pan, mute, solo, swing, groups and cut groups. Patterns of up to 512 steps, with a shorter repeat per channel if wanted. A graph for the properties of the steps. Random and evenly spaced fills. Arpeggiator, note echo, key range and transposition per channel. A channel can play other channels too |
+| Rack | Channels with step buttons, volume, pan, mute, solo, swing, groups and cut groups. Patterns of up to 2048 steps, with a shorter repeat per channel if wanted. A graph for the properties of the steps. Random and evenly spaced fills. Arpeggiator, note echo, key range and transposition per channel. A channel can play other channels too |
 | Notes | Drawing, selecting, cutting, chords, chord progressions, scales, quantise, humanise, strum, arpeggio, legato, chop, join, reverse, mirror, mute. The name of the chord under the playhead or selection. Velocity, pan, fine pitch, chance, release, cutoff, resonance and two free controls per note. Slide notes. Notes of other channels can be seen and edited. [Scripts](docs/scripts.md) that change notes |
 | Song | Pattern, audio and automation clips, loop range, markers, time signature changes, several arrangements. Song tracks can be grouped, locked and folded. Clips can be started by hand or from MIDI pads |
 | Audio | Pitch, speed, length in beats, fades, crossfades and reverse per clip. Finding the tempo of a sound. Rendering a clip or a pattern to audio. An editor for sound files with pitch correction by hand and a split into drums and the rest. A split into drums, bass, vocals and the rest with `demucs` |
 | Mixer | Up to 500 tracks and a master, 25 effects per track, sends before or after the fader, sidechains, latency compensation, stereo width, polarity. Tracks can be frozen. Presets for whole tracks. Own input and output ports per track. External inserts with a measured round trip. Several outputs per plugin. Work is shared between processor cores in heavy projects |
 | Automation | Linear, hold and bent segments for tempo, swing, the mixer, sends and every device or plugin parameter, in the song or inside a pattern. Knob movements can be recorded. Curves can be drawn with a formula. Modulators: six wave shapes, the level of a mixer track, or a value of the last note of a channel |
-| Recording | Notes from MIDI keyboards and the typing keyboard, on top of the old notes or in their place. Sound from one input, or from several at once on their own tracks, with takes over a loop and punch-in. Count-in. Notes played without recording can be written afterwards |
+| Recording | Notes from MIDI keyboards and the typing keyboard, on top of the old notes or in their place, with patterns that grow and a start with the first note. Sound from one input, or from several at once on their own tracks, with takes over a loop and punch-in. Count-in. Notes played without recording can be written afterwards |
 | MIDI | Import and export of MIDI files. Knobs of a MIDI controller can be linked to parameters. [Controller scripts](docs/controllers.md) for controllers with lights and pages. Channels can play external instruments |
 | Export | WAV, FLAC, Ogg Vorbis, Opus and MP3 of the song, the loop or one pattern, with a file per mixer track if wanted. Fixed peak or loudness. DAWproject files |
 | Analysis | Spectrum, oscilloscope, stereo picture, loudness, tuner |
@@ -51,7 +51,8 @@ To build:
 - Rust 1.97 or later
 - `just`
 - Development files for JACK, lilv and X11
-- The ZestBay repository in a folder named `zestbay` beside this one, with the crates `zest-host` and `zest-host-ipc` in it. The plugin hosting code lives there
+- The [ZestBay](https://github.com/lemonxah/zestbay) repository in a folder named `zestbay` beside this one, for the crate `zestbay-ctl`
+- Access to the [zest-host](https://github.com/lemonxah/zest-host) repository, which has the plugin hosting code. Cargo downloads it
 
 ## Build and run
 
@@ -78,12 +79,14 @@ zeststepper do COMMAND
 3. Choose a channel and press F6 to write notes.
 4. Press F4 or the plus button beside the pattern list for the next pattern, type its name and press Enter.
 5. Click in the song to place the pattern. Choose Song at the top to play the arrangement.
-6. Press F7 for the mixer and add effects to a track.
+6. Press "Effect" above the rack to add an effect to the chosen channel. F7 opens the mixer.
 7. Press Ctrl+S to save and Ctrl+E to export.
 
 Right-click a knob to type a value, automate it or link it to a MIDI controller. F1 lists all keys, and they can be changed there.
 
-Sounds, devices, plugins and patterns can be dragged from the browser to the song, the rack, a mixer track or a drum pad. This also works between two windows. The star beside a row puts it at the top of the browser. Right-click a row to give it tags. The search finds tags too.
+The bar below the song, the notes and the rack shows which part is seen. Drag it, or use Shift and the wheel, to move sideways.
+
+Sounds, devices, plugins and patterns can be dragged from the browser to the song, the rack, a channel, a mixer track or a drum pad. This also works between two windows. The star beside a row puts it at the top of the browser. Right-click a row to give it tags. The search finds tags too.
 
 ## Patterns
 
@@ -114,10 +117,25 @@ A click on a clip in the song chooses it for the pencil. A double click on a pat
 
 "Song swing" above the rack delays every second step in all channels. The box beside it belongs to the selected channel and has its name and colour. "Swing share" is how much of the song's swing the channel takes. "Step values" shows a graph below the rack for velocity, pan and other values of each step. A channel with written notes has "Open notes" there instead. Its values are below the notes.
 
+## Effects of a channel and of a pattern
+
+The row of effects is above the rack, on the Notes page and on the Device page. In a small window the Notes page hides it. The knob button in its toolbar shows it again.
+
+The box in the colour of the channel holds its instrument and the effects it goes through:
+
+- Click a name to open its knobs. Right-click it for moving and removing.
+- The power button switches the effect off and on. The knob is how much of it is heard.
+- "Effect" adds one. If the channel shares its mixer track, it first gets its own, which leads into the old one.
+- The button with the steps lets the effect work only while the shown pattern plays. It can be on for several patterns.
+
+The box "Only in" lists every effect that is limited to the shown pattern, with its mixer track. "Effect" in this box adds one on the Master for the whole pattern. Other patterns and audio clips that play at the same time go through it too.
+
+In the song, a limited effect works during the clips of its patterns that are not muted. Echoes and reverb ring out after the clip. A copied or split pattern keeps its effects. When the last pattern of an effect is removed, the effect is switched off.
+
 ## Changing an effect during a pattern
 
-1. Right-click the name of the channel and choose "Give it its own mixer track", if it shares one.
-2. Press F7, choose the track and add the effect, for example Flanger. Click the effect to open its knobs.
+1. Choose the channel in the rack.
+2. Press "Effect" above the rack and choose the effect, for example Flanger. Its knobs open.
 3. Right-click a knob and choose "Automate in this pattern". The curve is on the Motion page.
 4. Double-click the curve to add a point. Drag points to move them. Drag the small circle between two points to bend the line. Right-click a point to remove it.
 
@@ -146,6 +164,27 @@ Every note has the values Free control X and Free control Y, from -1.0 to 1.0. T
 3. In Notes, press "Velocity" and choose Free control X or Y. Draw the values below the notes.
 
 This works for any knob, including those of plugins and the mixer. "Glide" smooths the steps between notes. Notes that sound together share the value of the last one.
+
+## Recording notes from a keyboard
+
+MIDI keyboards are connected by themselves. The name of the keyboard and a light are at the bottom of the window. The light goes on with every note, and the Notes page lights up the pressed keys on its piano. If the name is missing, switch on "Connect every MIDI keyboard" in the settings.
+
+1. Select the channel that you want to play, and the pattern for the notes.
+2. Press the record button or Ctrl+R. A row with the choices for the recording appears.
+3. Press Space, play, and press Space again to stop.
+
+| Choice | What it does |
+|---|---|
+| Start | At once, after one bar of clicks, or with the first note that you play |
+| At the end of the pattern | "Go round again" adds to the same bars. "Go on" makes the pattern longer from the first note until you stop, up to 2048 steps. "Go on if it was empty" goes round when the pattern has notes already |
+| Line up with the grid | Moves the notes to the grid of the Notes page. Without it they stay as they were played |
+| Replace old notes | Takes away the notes of the channel that the playhead passes |
+
+"Keep what was just played" or Ctrl+L writes the last notes into a new pattern, also when nothing was recording. A pause of four seconds starts a new phrase.
+
+In Song mode the notes go into the clip of the selected pattern below the playhead. Where it has no clip, a new pattern and a clip for it are made.
+
+The sustain pedal holds the notes of every instrument. The notes are written as long as they sound. The pedal itself, the pitch wheel and the modulation wheel are played but not recorded. To record a wheel, link it to a knob with "MIDI controls" in the settings.
 
 ## Recording sound
 
@@ -208,7 +247,7 @@ The palette "zesthue" follows the colours of the desktop when zesthue is install
 - MIDI Out and external inserts are not part of exports. Record their sound first.
 - Exports play the devices of frozen tracks, not the frozen recording.
 - Tempo detection can report half or double the tempo. Adjust the length in beats of the clip in that case.
-- DAWproject files do not carry swing, note chance, arpeggios, automation inside patterns, reversed clips, stereo width, or the settings of LV2, LADSPA and VST2 plugins. A message lists what was left out. Automation inside clips is also left out when such a file is opened.
+- DAWproject files do not carry swing, note chance, arpeggios, automation inside patterns, the patterns an effect is limited to, reversed clips, stereo width, or the settings of LV2, LADSPA and VST2 plugins. A message lists what was left out. Automation inside clips is also left out when such a file is opened.
 - Tracks that depend on each other are processed one after the other. More cores help only with independent tracks. This can be switched off in the settings.
 - The split into drums and the rest leaves much of the other instruments in the drums. In three test songs the drums came out about as loud as what remained of the other instruments, where `demucs` left them 8 dB below in the one compared. The part without the drums is cleaner.
 - Stretching keeps the attacks of drums. Long tones can flutter slightly.

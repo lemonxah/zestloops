@@ -3,7 +3,11 @@ use zeststepper_model::{Note, Tick};
 
 use crate::app::{App, Focus};
 use crate::message::{Dock, NotesAct};
-use crate::notes::snapped;
+use crate::notes::{KEYS_WIDTH, snapped};
+
+const AROUND: f32 = 160.0;
+const TOOLS: f32 = 34.0;
+const EFFECTS: f32 = 41.0;
 
 fn quantised(note: Note, grid: Tick) -> Note {
     let start = ((note.start as f64 / grid as f64).round() * grid as f64) as Tick;
@@ -86,9 +90,35 @@ impl App {
         }
     }
 
+    fn note_rows(&self) -> f32 {
+        let width = self.page_width(Dock::Notes);
+        let tools = TOOLS * if width < 600.0 { 3.0 } else if width < 900.0 { 2.0 } else { 1.0 };
+        let around = AROUND + tools + if self.effects_beside_notes() { EFFECTS } else { 0.0 };
+        (self.page_height(Dock::Notes) - around).max(60.0) / self.notes.key_height
+    }
+
+    pub fn show_keys(&mut self, pressed: u128, new: u128) {
+        let rows = self.note_rows().floor();
+        let ends = |keys: u128| (keys.trailing_zeros() as f32, 127.0 - keys.leading_zeros() as f32);
+        let whole = ends(pressed);
+        let (low, high) = if whole.1 - whole.0 < rows { whole } else { ends(new) };
+        if high > self.notes.top || low < self.notes.top - rows + 1.0 {
+            let spare = (rows - (high - low + 1.0)).max(0.0);
+            self.notes.top = (high + (spare / 2.0).floor()).clamp(rows.min(127.0), 127.0);
+        }
+    }
+
+    pub fn follow_recording_place(&mut self) {
+        let Some(now) = self.pattern_tick() else { return };
+        let seen = ((self.page_width(Dock::Notes) - KEYS_WIDTH) / self.notes.scale) as f64;
+        if now > self.notes.from + seen * 0.95 || now < self.notes.from {
+            self.notes.from = (now - seen * 0.05).max(0.0);
+        }
+    }
+
     pub fn show_notes(&mut self) {
         let keys = self.current_notes().into_iter().map(|n| n.0.key);
-        let rows = (self.page_height(Dock::Notes) - 150.0).max(60.0) / self.notes.key_height;
+        let rows = self.note_rows();
         if let (Some(low), Some(high)) = (keys.clone().min(), keys.max()) {
             let middle = (low as f32 + high as f32) / 2.0;
             self.notes.top = (middle + rows / 2.0).round().clamp(rows.min(127.0), 127.0);
@@ -117,7 +147,7 @@ impl App {
     }
 
     pub fn notes_act(&mut self, act: NotesAct) {
-        if !matches!(act, NotesAct::Scroll { .. } | NotesAct::Zoom { .. }) {
+        if !matches!(act, NotesAct::Scroll { .. } | NotesAct::ScrollTo(_) | NotesAct::Zoom { .. }) {
             self.focus = Focus::Notes;
         }
         let meter = self.project().meter;
@@ -145,6 +175,7 @@ impl App {
                 self.notes.from = (self.notes.from + ticks).max(0.0);
                 self.notes.top = (self.notes.top + keys).clamp(10.0, 127.0);
             }
+            NotesAct::ScrollTo(from) => self.notes.from = from.max(0.0),
             NotesAct::Zoom { factor, tick } => {
                 let old = self.notes.scale;
                 self.notes.scale = (old * factor).clamp(0.01, 2.0);
@@ -155,6 +186,7 @@ impl App {
             NotesAct::Tool(tool) => self.notes.tool = tool,
             NotesAct::Chord(chord) => self.notes.chord = chord,
             NotesAct::Ghosts => self.notes.ghosts = !self.notes.ghosts,
+            NotesAct::Effects => self.notes.effects = Some(!self.effects_beside_notes()),
             NotesAct::Slide if self.selected_notes().is_empty() => self.notes.slide = !self.notes.slide,
             NotesAct::Slide => self.apply_tool(NoteTool::Slide),
             NotesAct::Length(length) => self.notes.length = length,

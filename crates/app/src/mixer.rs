@@ -95,6 +95,7 @@ impl App {
             small_icon("power", "Switch on or off", if slot.enabled { Look::On } else { Look::Plain }, Some(Message::ToggleSlot(id))),
             name,
             mix_knob,
+            self.limit_button(slot),
             small_icon("up", "Move up", Look::Plain, (index > 0).then_some(Message::MoveSlot(id, -1))),
             small_icon("down", "Move down", Look::Plain, Some(Message::MoveSlot(id, 1))),
             small_icon("close", "Remove", Look::Plain, Some(Message::RemoveSlot(id))),

@@ -5,7 +5,7 @@ use zeststepper_dsp::{Feel, ParamSpec, Sample};
 use zeststepper_model::automation::{Curve, Point};
 use zeststepper_model::play::Heard;
 use zeststepper_model::{
-    Arp, Automation, ChannelId, Clip, ClipSource, Echo, LaneId, MeterMap, NoteValue, ParamOwner, PatternId, Project, Source, Zone,
+    Arp, Automation, ChannelId, Clip, ClipSource, Echo, EffectSlot, LaneId, MeterMap, NoteValue, ParamOwner, PatternId, Project, SlotId, Source, Zone,
     TICKS_PER_QUARTER, TICKS_PER_STEP, TempoMap, Wave,
 };
 
@@ -14,6 +14,7 @@ use crate::graph::ParamRef;
 
 const FADE: f64 = 0.002;
 const STEEP: u32 = 2;
+pub const LEAD: f64 = 4.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlayMode {
@@ -114,8 +115,22 @@ pub struct ModLane {
     pub parts: Vec<(f32, ModSource)>,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct Opening {
+    pub slot: (u32, u32),
+    pub spans: Vec<(f64, f64)>,
+}
+
+impl Opening {
+    pub fn is_open(&self, tick: f64) -> bool {
+        let next = self.spans.partition_point(|s| s.0 <= tick);
+        next.checked_sub(1).is_some_and(|i| tick < self.spans[i].1)
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Score {
+    pub openings: Vec<Opening>,
     pub notes: Vec<NoteEvent>,
     pub audio: Vec<AudioClip>,
     pub automation: Vec<AutomationLane>,
@@ -142,6 +157,7 @@ impl Score {
 impl Default for Score {
     fn default() -> Self {
         Self {
+            openings: Vec::new(),
             notes: Vec::new(),
             audio: Vec::new(),
             automation: Vec::new(),
@@ -162,6 +178,7 @@ pub struct Resolver<'a> {
     pub track: &'a dyn Fn(zeststepper_model::TrackId) -> Option<u32>,
     pub param: &'a dyn Fn(&zeststepper_model::ParamTarget) -> Option<(ParamRef, f32)>,
     pub spec: &'a dyn Fn(&zeststepper_model::ParamTarget) -> Option<ParamSpec>,
+    pub gate: &'a dyn Fn(SlotId) -> Option<(u32, u32)>,
     pub samples: &'a SampleBank,
 }
 
@@ -201,6 +218,10 @@ fn jumps(score: &Score) -> Vec<f64> {
         let inside = points.filter(is_jump).map(|p| clip.start + p[1].tick as f64 - clip.offset);
         found.push(clip.start);
         found.extend(inside.filter(|tick| (clip.start..clip.end).contains(tick)));
+    }
+    if !score.openings.is_empty() {
+        let edges = score.openings.iter().flat_map(|o| &o.spans).flat_map(|s| [s.0, s.1]).chain(score.looped.map(|l| l.1));
+        found.extend(edges.map(|tick| tick - LEAD).filter(|tick| tick.is_finite() && *tick > 0.0));
     }
     found.sort_by(f64::total_cmp);
     found.dedup();
@@ -355,8 +376,33 @@ fn tempo_of(project: &Project, clips: &[AutomationClip]) -> TempoMap {
     TempoMap::from_changes(project.bpm, changes)
 }
 
+fn openings(project: &Project, mode: PlayMode, resolver: &Resolver) -> Vec<Opening> {
+    const ALWAYS: (f64, f64) = (0.0, f64::INFINITY);
+    let lanes = audible_lanes(project);
+    let mut clips: Vec<_> = project.clips.iter().filter(|c| !c.mute && lanes.contains(&c.lane)).collect();
+    clips.sort_by_key(|c| c.start);
+    let slots = project.tracks.iter().flat_map(|t| &t.slots).filter_map(|s| Some((s, (resolver.gate)(s.id)?)));
+    let spans = |effect: &EffectSlot| match mode {
+        _ if effect.only_in.is_empty() => vec![ALWAYS],
+        PlayMode::Pattern(id) => effect.works_in(id).then_some(ALWAYS).into_iter().collect(),
+        PlayMode::Song => {
+            let mut spans: Vec<(f64, f64)> = Vec::new();
+            for clip in clips.iter().filter(|c| matches!(c.source, ClipSource::Pattern(id) if effect.works_in(id))) {
+                let (start, end) = (clip.start as f64, clip.end() as f64);
+                match spans.last_mut().filter(|last| start <= last.1) {
+                    Some(last) => last.1 = last.1.max(end),
+                    None => spans.push((start, end)),
+                }
+            }
+            spans
+        }
+    };
+    slots.map(|(effect, slot)| Opening { slot, spans: spans(effect) }).collect()
+}
+
 pub fn compile(project: &Project, mode: PlayMode, resolver: &Resolver) -> Score {
     let mut score = Score {
+        openings: openings(project, mode, resolver),
         meters: project.meter_map(),
         modulators: modulators(project, resolver),
         players: project.channels.iter().map(|c| (c.arp, c.echo)).collect(),

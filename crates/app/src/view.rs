@@ -83,7 +83,8 @@ impl App {
             }));
         }
         let middle = middle.push(center).height(Length::Fill);
-        let page = column![self.top_bar(), middle, self.status_bar()];
+        let strip = self.record.then(|| self.record_strip());
+        let page = column![self.top_bar()].extend(strip).push(middle).push(self.status_bar());
         self.with_layers(page.into(), is_current)
     }
 

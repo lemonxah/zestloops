@@ -10,6 +10,7 @@ use zeststepper::drag::{DragAct, Load, Spot};
 use zeststepper::message::{BrowserAct, DeviceChoice, EditorAct, ExportAct, Keep, Level, Message, Naming, NotesAct, Page, PresetChoice, SettingsAct, SongAct, What};
 use zeststepper::pads::{How, PadAct};
 use zeststepper::params;
+use zeststepper::record::Begins;
 use zeststepper_audio::{Format, sample_file};
 use zeststepper_audio::wav::{Depth, write_all};
 use zeststepper_model::{ClipSource, Device, ParamOwner};
@@ -168,7 +169,7 @@ fn midi_goes_out_and_comes_back() {
 #[test]
 fn a_recorded_performance_becomes_notes() {
     let mut runner = Runner::new("record");
-    runner.app.settings.count_in = false;
+    runner.app.settings.begins = Begins::Now;
     let synth = runner.app.project().channels[4].id;
     runner.send(Message::Channel(synth));
     runner.send(Message::Record);
@@ -297,7 +298,7 @@ fn moved_controls_are_recorded_into_the_song() {
     let lane = runner.app.project().lanes[0].id;
     runner.send(Message::Song(SongAct::Add { lane, start: 0 }));
     runner.send(Message::Song(SongAct::Done));
-    runner.app.settings.count_in = false;
+    runner.app.settings.begins = Begins::Now;
     runner.send(Message::Record);
     runner.send(Message::Play);
     for i in 0..30 {

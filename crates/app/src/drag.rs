@@ -69,6 +69,7 @@ impl App {
             (Spot::Song, Load::Sound(path)) => !sample_file::is_font(path),
             (Spot::Song, Load::Clip(_)) => true,
             (Spot::Rack | Spot::Channel(_), Load::Sound(_) | Load::Device(_, true)) => true,
+            (Spot::Channel(_), Load::Device(_, false)) => true,
             (Spot::Track(_), Load::Device(_, false)) => true,
             (Spot::Device | Spot::Pad(_), Load::Sound(_)) => true,
             (Spot::Device, Load::Device(choice, plays)) => match self.open_patch() {
@@ -88,6 +89,7 @@ impl App {
             (Spot::Pad(key), Load::Sound(path)) => return self.drop_on_pad(key, path),
             (Spot::Rack, Load::Device(choice, true)) => self.set_instrument(None, &choice),
             (Spot::Channel(id), Load::Device(choice, true)) => self.set_instrument(Some(id), &choice),
+            (Spot::Channel(id), Load::Device(choice, false)) => self.add_channel_effect(id, &choice),
             (Spot::Track(id), Load::Device(choice, false)) => self.add_effect(id, &choice),
             (Spot::Device, Load::Device(choice, plays)) => match (self.open_patch().is_some(), plays) {
                 (true, _) => self.patch_act(PatchAct::Add(choice, plays)),

@@ -221,8 +221,38 @@ pub struct KeyInput {
     pub delay: StereoDelay,
 }
 
+pub struct Gate {
+    open: Smooth,
+    timing: StereoDelay,
+    around: StereoDelay,
+    rest: Stereo,
+}
+
+impl Gate {
+    pub fn new(wait: usize, latency: usize, rate: f32) -> Box<Self> {
+        let open = Smooth::new(1.0, rate).with_time(0.0003, rate);
+        Box::new(Self { open, timing: StereoDelay::new(wait), around: StereoDelay::new(latency), rest: stereo() })
+    }
+
+    fn split(&mut self, left: &mut [f32], right: &mut [f32]) {
+        for i in 0..left.len() {
+            let level = self.open.next();
+            let (open, _) = self.timing.next(level, level);
+            let (l, r) = (left[i] * open, right[i] * open);
+            (self.rest[0][i], self.rest[1][i]) = self.around.next(left[i] - l, right[i] - r);
+            (left[i], right[i]) = (l, r);
+        }
+    }
+
+    fn join(&self, left: &mut [f32], right: &mut [f32]) {
+        left.iter_mut().zip(&self.rest[0]).for_each(|(to, from)| *to += from);
+        right.iter_mut().zip(&self.rest[1]).for_each(|(to, from)| *to += from);
+    }
+}
+
 pub struct SlotNode {
     pub id: u64,
+    pub gate: Option<Box<Gate>>,
     pub origin: Origin<()>,
     pub device: EffectNode,
     pub mix: Smooth,
@@ -337,6 +367,27 @@ impl InstrumentNode {
 
 impl SlotNode {
     pub fn process(
+        &mut self,
+        buffer: &mut Stereo,
+        key: Option<&Stereo>,
+        scratch: &mut Stereo,
+        part: Range<usize>,
+        context: &Context,
+        time: &TimeInfo,
+    ) {
+        let frames = part.len();
+        if let Some(gate) = &mut self.gate {
+            let [left, right] = buffer;
+            gate.split(&mut left[..frames], &mut right[..frames]);
+        }
+        self.change(buffer, key, scratch, part, context, time);
+        if let Some(gate) = &self.gate {
+            let [left, right] = buffer;
+            gate.join(&mut left[..frames], &mut right[..frames]);
+        }
+    }
+
+    fn change(
         &mut self,
         buffer: &mut Stereo,
         key: Option<&Stereo>,
@@ -636,6 +687,15 @@ impl Graph {
         }
     }
 
+    pub fn open(&mut self, (track, slot): (u32, u32), on: bool, at_once: bool) {
+        if let Some(gate) = self.slot(track, slot).and_then(|s| s.gate.as_mut()) {
+            gate.open.set(on as u32 as f32);
+            if at_once {
+                gate.open.snap();
+            }
+        }
+    }
+
     pub fn plugin(&mut self, param: ParamRef) -> Option<(&mut PluginDevice, usize)> {
         match param {
             ParamRef::Channel(c, index) => match &mut self.channels.get_mut(c as usize)?.device {
@@ -694,6 +754,9 @@ impl Graph {
                 {
                     std::mem::swap(&mut slot.device, &mut from.device);
                     slot.mix = from.mix;
+                    if let (Some(gate), Some(from)) = (&mut slot.gate, &from.gate) {
+                        gate.open = from.open;
+                    }
                 }
                 slot.origin = Origin::Moved;
             }

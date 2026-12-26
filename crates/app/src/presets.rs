@@ -92,8 +92,9 @@ impl App {
     }
 
     pub fn save_track_preset(&mut self, id: TrackId, name: &str) {
-        let Some(track) = self.project().track(id).filter(|_| !file_name(name).is_empty()) else { return };
-        let text = serde_json::to_string_pretty(track).unwrap_or_default();
+        let Some(mut track) = self.project().track(id).filter(|_| !file_name(name).is_empty()).cloned() else { return };
+        track.slots.iter_mut().for_each(|s| s.only_in.clear());
+        let text = serde_json::to_string_pretty(&track).unwrap_or_default();
         let path = self.preset_path(TRACKS, name);
         let result = std::fs::create_dir_all(self.presets_folder(TRACKS)).and_then(|()| std::fs::write(&path, text));
         match result {

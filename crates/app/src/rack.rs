@@ -1,24 +1,29 @@
+use std::ops::Range;
+
 use std::sync::Arc;
 
 use iced::widget::canvas::{self, Frame, Geometry};
 use iced::widget::{button, column, container, row, scrollable, space};
-use iced::{Alignment, Color, Element, Event, Length, Point, Rectangle, Renderer, Size, Theme, mouse};
+use iced::keyboard::{self, Modifiers};
+use iced::{Alignment, Color, Element, Event, Length, Point, Rectangle, Renderer, Size, Theme, Vector, mouse};
 use zeststepper_model::note_tools::Property;
 use zeststepper_model::{Channel, ChannelId, Pattern, TICKS_PER_STEP};
 
 use crate::app::{App, MeterKey};
 use crate::drag::Spot;
 use crate::kit::{
-    SMALL, TEXT, choose, icon_button, knob, label, letter, line, menu_button, meter, press_at, rounded, text_button, tip,
+    SMALL, TEXT, choose, icon_button, knob, label, letter, line, menu_button, meter, press_at, rounded, scroll_lines, text_button, tip,
 };
 use crate::layer::{Layers, fingerprint};
 use crate::message::{Message, Popup};
 use crate::params;
+use crate::scroll_bar::ScrollBar;
 use crate::theme::{self, Look, colors, fade, mix, rgb};
 
 const ROW: f32 = 36.0;
 const STEP: f32 = 24.0;
 const GRAPH: f32 = 70.0;
+const HEADS: f32 = 318.0;
 
 pub struct Steps {
     pub rows: Vec<(ChannelId, Color, bool, bool)>,
@@ -26,6 +31,7 @@ pub struct Steps {
     pub per_beat: usize,
     pub playing: Option<usize>,
     pub graph: Option<(ChannelId, Property)>,
+    pub from: f32,
     pub revision: u64,
 }
 
@@ -33,12 +39,26 @@ pub struct Steps {
 pub struct StepsState {
     paint: Option<(bool, ChannelId, usize)>,
     graph: bool,
+    modifiers: Modifiers,
     layers: Layers,
 }
 
 impl Steps {
     fn height(&self) -> f32 {
         self.rows.len() as f32 * ROW + if self.graph.is_some() { GRAPH } else { 0.0 }
+    }
+
+    fn wide(&self) -> f32 {
+        self.pattern.steps as f32 * STEP
+    }
+
+    fn start(&self, width: f32) -> f32 {
+        self.from.clamp(0.0, (self.wide() - width).max(0.0))
+    }
+
+    fn seen(&self, width: f32) -> Range<usize> {
+        let start = self.start(width);
+        (start / STEP) as usize..self.pattern.steps.min(((start + width) / STEP).ceil() as usize)
     }
 
     fn step(&self, x: f32) -> Option<usize> {
@@ -60,10 +80,10 @@ impl Steps {
         Some(Message::StepValue(channel, step, value))
     }
 
-    fn draw_steps(&self, frame: &mut Frame, y: f32, id: ChannelId, color: Color, quiet: bool) {
+    fn draw_steps(&self, frame: &mut Frame, y: f32, id: ChannelId, color: Color, quiet: bool, seen: Range<usize>) {
         let c = colors();
         let repeat = self.pattern.repeat_of(id);
-        for step in 0..self.pattern.steps {
+        for step in seen {
             let at = Point::new(step as f32 * STEP + 2.0, y + 5.0);
             let size = Size::new(STEP - 4.0, ROW - 10.0);
             let strong = (step / self.per_beat).is_multiple_of(2);
@@ -80,7 +100,7 @@ impl Steps {
 
     fn draw_notes(&self, frame: &mut Frame, y: f32, id: ChannelId, color: Color) {
         let c = colors();
-        let width = self.pattern.steps as f32 * STEP;
+        let width = self.wide();
         rounded(frame, Point::new(2.0, y + 4.0), Size::new(width - 4.0, ROW - 8.0), 4.0, mix(c.inset, color, 0.12));
         let notes = self.pattern.played(id);
         let (Some(low), Some(high)) = (notes.iter().map(|n| n.key).min(), notes.iter().map(|n| n.key).max()) else { return };
@@ -93,13 +113,13 @@ impl Steps {
         }
     }
 
-    fn draw_graph(&self, frame: &mut Frame, id: ChannelId, property: Property) {
+    fn draw_graph(&self, frame: &mut Frame, id: ChannelId, property: Property, seen: Range<usize>) {
         let c = colors();
         let top = self.rows.len() as f32 * ROW;
         let color = self.rows.iter().find(|r| r.0 == id).map_or(c.accent, |r| r.1);
-        frame.fill_rectangle(Point::new(0.0, top), Size::new(self.pattern.steps as f32 * STEP, GRAPH), c.inset);
-        line(frame, Point::new(0.0, top), Point::new(self.pattern.steps as f32 * STEP, top), c.line, 1.0);
-        for step in 0..self.pattern.steps {
+        frame.fill_rectangle(Point::new(0.0, top), Size::new(self.wide(), GRAPH), c.inset);
+        line(frame, Point::new(0.0, top), Point::new(self.wide(), top), c.line, 1.0);
+        for step in seen {
             if let Some(note) = self.pattern.step(id, step) {
                 let y = |unit: f32| top + GRAPH - 6.0 - unit * (GRAPH - 12.0);
                 let (value, centre) = (y(property.get(note)), y(property.centre()));
@@ -121,9 +141,22 @@ impl canvas::Program<Message> for Steps {
         cursor: mouse::Cursor,
     ) -> Option<canvas::Action<Message>> {
         let send = |message: Message| canvas::Action::publish(message).and_capture();
+        let start = self.start(bounds.width);
+        let position = || cursor.position_in(bounds).map(|at| Point::new(at.x + start, at.y));
         match event {
+            Event::Keyboard(keyboard::Event::ModifiersChanged(modifiers)) => {
+                state.modifiers = *modifiers;
+                None
+            }
+            Event::Mouse(mouse::Event::WheelScrolled { delta }) => {
+                cursor.position_in(bounds)?;
+                let (x, y) = scroll_lines(delta);
+                let by = if x == 0.0 && state.modifiers.shift() { y } else { x };
+                let to = (start - by * 60.0).clamp(0.0, (self.wide() - bounds.width).max(0.0));
+                (by != 0.0).then(|| send(Message::RackScroll(to as f64)))
+            }
             Event::Mouse(mouse::Event::ButtonPressed(button)) => {
-                let at = cursor.position_in(bounds)?;
+                let at = position()?;
                 let left = *button == mouse::Button::Left;
                 if !left && *button != mouse::Button::Right {
                     return None;
@@ -141,7 +174,7 @@ impl canvas::Program<Message> for Steps {
                 Some(send(Message::Step(channel, step, on)))
             }
             Event::Mouse(mouse::Event::CursorMoved { .. }) => {
-                let at = cursor.position_in(bounds)?;
+                let at = position()?;
                 if state.graph {
                     return self.value(at).map(send);
                 }
@@ -166,24 +199,27 @@ impl canvas::Program<Message> for Steps {
         let c = colors();
         let size = bounds.size();
         let rows: Vec<_> = self.rows.iter().map(|r| (r.0, r.1.into_rgba8(), r.2, r.3)).collect();
-        let key = fingerprint((self.revision, rows, self.per_beat, self.graph, c.accent.into_rgba8(), c.canvas.into_rgba8()));
+        let start = self.start(size.width);
+        let look = (c.accent.into_rgba8(), c.canvas.into_rgba8());
+        let key = fingerprint((self.revision, rows, self.per_beat, self.graph, start.to_bits(), look));
         let grid = |frame: &mut Frame| {
+            frame.translate(Vector::new(-start, 0.0));
             for (i, (id, color, steps_only, quiet)) in self.rows.iter().enumerate() {
                 let y = i as f32 * ROW;
                 if *steps_only {
-                    self.draw_steps(frame, y, *id, *color, *quiet);
+                    self.draw_steps(frame, y, *id, *color, *quiet, self.seen(size.width));
                 } else {
                     self.draw_notes(frame, y, *id, *color);
                 }
             }
             if let Some((id, property)) = self.graph {
-                self.draw_graph(frame, id, property);
+                self.draw_graph(frame, id, property, self.seen(size.width));
             }
         };
         let mut drawn = state.layers.draw(key, renderer, size, &[&grid]);
         let mut frame = Frame::new(renderer, size);
         if let Some(step) = self.playing {
-            let at = Point::new(step as f32 * STEP, 0.0);
+            let at = Point::new(step as f32 * STEP - start, 0.0);
             frame.fill_rectangle(at, Size::new(STEP, self.rows.len() as f32 * ROW), fade(c.text, 0.10));
         }
         drawn.push(frame.into_geometry());
@@ -306,20 +342,25 @@ impl App {
             per_beat: (project.meter.ticks_per_beat() / TICKS_PER_STEP).max(1) as usize,
             playing: self.pattern_tick().filter(|_| self.is_playing()).map(|t| (t / TICKS_PER_STEP as f64) as usize),
             graph: self.channel.filter(|id| pattern.is_steps_only(*id)).zip(self.rack_graph),
+            from: self.rack_from as f32,
             revision: fingerprint((self.history.revision(), pattern.id)),
         };
-        let size = Size::new(pattern.steps as f32 * STEP, steps.height());
+        let along = ScrollBar {
+            from: self.rack_from.min(steps.wide() as f64),
+            per_pixel: 1.0,
+            whole: steps.wide() as f64,
+            room: 0.0,
+            inset: HEADS + 8.0,
+            to: Message::RackScroll,
+        };
+        let height = steps.height();
         let heads = column(shown().map(|channel| self.channel_head(channel)));
-        let grid = canvas::Canvas::new(steps).width(size.width).height(size.height);
-        let grid = scrollable(container(grid).padding(iced::Padding { bottom: 12.0, ..Default::default() }))
-            .direction(scrollable::Direction::Horizontal(scrollable::Scrollbar::new().width(8).scroller_width(8)))
-            .style(theme::scroll)
-            .width(Length::Fill);
+        let grid = canvas::Canvas::new(steps).width(Length::Fill).height(height);
         let add = menu_button(crate::kit::chip("plus", "Add channel"), "Add an instrument", |at| {
             Message::OpenPopup(Popup::AddInstrument, at)
         });
         let body = scrollable(column![
-            row![container(heads).width(318), grid].spacing(8),
+            container(row![container(heads).width(HEADS), grid].spacing(8)).padding(iced::Padding { right: 12.0, ..Default::default() }),
             container(add).padding([8, 0]),
         ])
         .style(theme::scroll)
@@ -357,7 +398,13 @@ impl App {
             .wrap()
             .vertical_spacing(6);
         let body = self.drop_zone(Spot::Rack, container(body).padding([0, 10]).width(Length::Fill));
-        column![container(bar).padding([6, 10]).width(Length::Fill), body].into()
+        column![
+            container(bar).padding([6, 10]).width(Length::Fill),
+            container(self.effects_strip()).padding(iced::Padding { left: 10.0, right: 10.0, bottom: 6.0, top: 0.0 }),
+            body,
+            container(along.view()).padding(iced::Padding { left: 10.0, right: 22.0, ..Default::default() }),
+        ]
+        .into()
     }
 
     pub fn set_step_value(&mut self, channel: ChannelId, step: usize, value: f32) {

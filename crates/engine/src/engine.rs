@@ -13,7 +13,7 @@ use zeststepper_model::{NoteValue, Order, TICKS_PER_QUARTER};
 use crate::BLOCK;
 use crate::crew::{Crew, MOST_HELPERS};
 use crate::graph::{Action, Block, Focus, Graph, Origin, ParamRef, Scratch, Timed};
-use crate::score::{ModSource, Score};
+use crate::score::{LEAD, ModSource, Score};
 use crate::shared::Shared;
 
 const ACTIVE: usize = 2048;
@@ -26,6 +26,8 @@ pub const TAP: usize = 32_768;
 pub const WORTH_SHARING: f32 = 0.1;
 const CLOSE: f64 = 1e-6;
 const PART: usize = 64;
+const EARLY: f64 = 240.0;
+const PEDAL: u8 = 64;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MidiIn {
@@ -33,10 +35,18 @@ pub struct MidiIn {
     pub data: [u8; 3],
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Start {
+    #[default]
+    Now,
+    AfterOneBar,
+    FirstNote,
+}
+
 pub enum Message {
     Update { graph: Option<Box<Graph>>, score: Option<Box<Score>> },
     Param(ParamRef, f32),
-    Play { count_in: bool },
+    Play(Start),
     Stop,
     Seek(f64),
     Record(bool),
@@ -137,6 +147,9 @@ pub struct Engine {
     metronome: bool,
     plays_on: bool,
     count_in: f64,
+    waits: bool,
+    pedal: bool,
+    let_go: Vec<(u32, u8)>,
     position: f64,
     cursor: usize,
     next_id: u32,
@@ -188,6 +201,9 @@ impl Engine {
             metronome: false,
             plays_on: false,
             count_in: 0.0,
+            waits: false,
+            pedal: false,
+            let_go: Vec::with_capacity(128),
             position: 0.0,
             cursor: 0,
             next_id: 0,
@@ -222,7 +238,7 @@ impl Engine {
     }
 
     pub fn is_running(&self) -> bool {
-        self.playing && self.count_in <= 0.0
+        self.playing && self.count_in <= 0.0 && !self.waits
     }
 
     pub fn is_recording(&self) -> bool {
@@ -246,7 +262,7 @@ impl Engine {
     }
 
     pub fn set_playing(&mut self, on: bool) {
-        self.handle(if on { Message::Play { count_in: false } } else { Message::Stop });
+        self.handle(if on { Message::Play(Start::Now) } else { Message::Stop });
     }
 
     pub fn link_count(&self) -> u32 {
@@ -277,6 +293,8 @@ impl Engine {
         let started = Instant::now();
         flush_denormals();
         self.sent.clear();
+        let heard = midi.iter().filter(|m| (0x80..0xf0).contains(&m.data[0])).count();
+        self.shared.midi.fetch_add(heard as u32, Relaxed);
         self.receive();
         let mut done = 0;
         while done < left.len() {
@@ -302,6 +320,8 @@ impl Engine {
         shared.load.store(if load > last { load } else { last + (load - last) * 0.02 });
         shared.playing.store(self.playing || self.count_in > 0.0, Relaxed);
         shared.recording.store(self.recording, Relaxed);
+        shared.waiting.store(self.playing && self.waits, Relaxed);
+        shared.counting.store(self.count_in > 0.0, Relaxed);
         shared.tick.store(self.position);
         shared.seconds.store(self.score.tempo.seconds_at(self.position));
         shared.bpm.store(self.score.tempo.bpm_at(self.position));
@@ -355,16 +375,20 @@ impl Engine {
                     self.reply(Reply::Score(old));
                     self.find_place();
                 }
+                self.open_effects(false);
             }
             Message::Param(param, value) => self.set(param, value),
-            Message::Play { count_in } => {
+            Message::Play(start) => {
                 self.playing = true;
                 self.dice = 1;
-                self.count_in = if count_in { self.meter().ticks_per_bar() as f64 } else { 0.0 };
+                self.waits = start == Start::FirstNote;
+                self.count_in = if start == Start::AfterOneBar { self.meter().ticks_per_bar() as f64 } else { 0.0 };
                 self.find_place();
+                self.open_effects(true);
             }
             Message::Stop => {
                 self.playing = false;
+                self.waits = false;
                 self.count_in = 0.0;
                 self.release_active();
                 self.touched.clear();
@@ -374,6 +398,7 @@ impl Engine {
                 self.release_active();
                 self.position = tick.max(0.0);
                 self.find_place();
+                self.open_effects(true);
             }
             Message::Record(on) => self.recording = on,
             Message::Metronome(on) => self.metronome = on,
@@ -381,7 +406,12 @@ impl Engine {
             Message::NoteOn { channel, key, velocity } => self.live_on(channel, key, velocity, 0),
             Message::NoteOff { channel, key } => self.live_off(channel, key, 0),
             Message::Midi { channel, data } => self.push(0, channel, Action::Raw(data)),
-            Message::LiveChannel(channel) => self.live_channel = channel,
+            Message::LiveChannel(channel) => {
+                if self.live_channel != channel {
+                    self.leave_channel();
+                }
+                self.live_channel = channel;
+            }
             Message::Preview(sample) => {
                 let new = sample.map(|sample| Preview { sample, position: 0.0 });
                 if let Some(old) = std::mem::replace(&mut self.preview, new) {
@@ -392,6 +422,9 @@ impl Engine {
                 self.active.clear();
                 self.held.clear();
                 self.pressed.clear();
+                self.let_go.clear();
+                self.pedal = false;
+                self.shared.keys.iter().for_each(|k| k.store(0, Relaxed));
                 self.later.clear();
                 self.graph.channels.iter_mut().for_each(|c| c.device.stop(0));
             }
@@ -427,6 +460,7 @@ impl Engine {
             places.map(|(from, to)| (h.from, h.channel) = (from, to)).is_some()
         });
         self.pressed.retain_mut(|p| moved(p.channel).map(|to| p.channel = to).is_some());
+        self.let_go.retain_mut(|l| moved(l.0).map(|to| l.0 = to).is_some());
         self.later.retain_mut(|l| moved(l.channel).map(|to| l.channel = to).is_some());
         self.events.retain_mut(|e| moved(e.channel).map(|to| e.channel = to).is_some());
         self.touched.clear();
@@ -469,6 +503,14 @@ impl Engine {
             let lane = &self.score.automation[i];
             let (target, base) = (lane.target, lane.base);
             self.set(target, base);
+        }
+    }
+
+    fn open_effects(&mut self, at_once: bool) {
+        let ends = self.looped().filter(|(start, end)| self.position < *end && self.position + LEAD >= *end - CLOSE && end > start);
+        let tick = ends.map_or(self.position + LEAD, |(start, _)| start) + CLOSE;
+        for opening in &self.score.openings {
+            self.graph.open(opening.slot, opening.is_open(tick), at_once);
         }
     }
 
@@ -602,10 +644,15 @@ impl Engine {
     }
 
     fn live_on(&mut self, channel: u32, key: u8, velocity: f32, offset: usize) {
+        self.waits = false;
+        self.let_go.retain(|l| *l != (channel, key));
         self.live_off(channel, key, offset);
+        if Some(channel) == self.live_channel {
+            self.shared.press(key, true);
+        }
         let (arp, echo) = self.player(channel);
         if arp.order != Order::Off {
-            if self.pressed.is_empty() && !(self.playing && self.count_in <= 0.0) {
+            if self.pressed.is_empty() && !self.is_running() {
                 self.idle = 0.0;
             }
             if self.pressed.len() < self.pressed.capacity() {
@@ -636,7 +683,41 @@ impl Engine {
         self.report_live(channel, key, velocity, true, offset);
     }
 
+    fn leave_channel(&mut self) {
+        let Some(channel) = self.live_channel else { return };
+        self.let_go.retain(|l| l.0 != channel);
+        loop {
+            let held = self.held.iter().find(|h| h.from == channel).map(|h| h.key);
+            let Some(key) = held.or_else(|| self.pressed.iter().find(|p| p.channel == channel).map(|p| p.key)) else { return };
+            self.live_off(channel, key, 0);
+        }
+    }
+
+    fn let_go(&mut self, channel: u32, key: u8, offset: usize) {
+        if Some(channel) == self.live_channel {
+            self.shared.press(key, false);
+        }
+        if !self.pedal || self.let_go.len() == self.let_go.capacity() {
+            self.live_off(channel, key, offset);
+        } else if !self.let_go.contains(&(channel, key)) {
+            self.let_go.push((channel, key));
+        }
+    }
+
+    fn press_pedal(&mut self, on: bool, offset: usize) {
+        self.pedal = on;
+        if on {
+            return;
+        }
+        while let Some((channel, key)) = self.let_go.pop() {
+            self.live_off(channel, key, offset);
+        }
+    }
+
     fn live_off(&mut self, channel: u32, key: u8, offset: usize) {
+        if Some(channel) == self.live_channel {
+            self.shared.press(key, false);
+        }
         let mut found = false;
         if let Some(at) = self.pressed.iter().position(|p| p.channel == channel && p.key == key) {
             self.pressed.remove(at);
@@ -669,9 +750,10 @@ impl Engine {
     }
 
     fn report_live(&mut self, channel: u32, key: u8, velocity: f32, on: bool, offset: usize) {
-        let running = self.playing && self.count_in <= 0.0;
+        let running = self.is_running();
         let tick = self.position + if running { offset as f64 * self.ticks_per_frame() } else { 0.0 };
-        let recording = running && self.recording;
+        let is_early = self.count_in > 0.0 && self.count_in <= EARLY;
+        let recording = (running || is_early) && self.recording;
         let seconds = (self.frame + offset as u64) as f64 / self.rate as f64;
         let _ = self.replies.push(Reply::Live(LiveNote { channel, key, velocity, on, tick, seconds, running, recording }));
     }
@@ -713,12 +795,20 @@ impl Engine {
     }
 
     fn block(&mut self, left: &mut [f32], right: &mut [f32], midi: &[MidiIn], done: usize) -> usize {
-        if self.playing && self.count_in <= 0.0 {
+        let mut frames = left.len().min(BLOCK);
+        if self.waits {
+            let presses = midi.iter().filter(|m| m.offset as usize >= done && m.data[0] & 0xf0 == 0x90 && m.data[2] > 0);
+            match presses.map(|m| m.offset as usize - done).min() {
+                Some(0) => self.waits = false,
+                Some(first) => frames = frames.min(first),
+                None => {}
+            }
+        }
+        if self.is_running() {
             self.wrap_position();
         }
-        let running = self.playing && self.count_in <= 0.0;
+        let running = self.is_running();
         let step = self.ticks_per_frame();
-        let mut frames = left.len().min(BLOCK);
         if running {
             frames = frames.min(self.frames_until(step));
         } else if self.count_in > 0.0 {
@@ -727,6 +817,7 @@ impl Engine {
         self.read_midi(midi, done, frames);
         let end = self.position + frames as f64 * step;
         if running {
+            self.open_effects(false);
             self.automate(frames, step);
             self.collect_notes(end, step, frames);
         }
@@ -800,6 +891,9 @@ impl Engine {
                     continue;
                 }
             }
+            if status & 0xf0 == 0xb0 && key == PEDAL {
+                self.press_pedal(value >= 64, at - done);
+            }
             let Some(channel) = self.live_channel else {
                 if status & 0xf0 == 0x90 && value > 0 {
                     let _ = self.replies.push(Reply::Pad(key & 0x7f));
@@ -808,7 +902,7 @@ impl Engine {
             };
             match status & 0xf0 {
                 0x90 if value > 0 => self.live_on(channel, key & 0x7f, value as f32 / 127.0, at - done),
-                0x80 | 0x90 => self.live_off(channel, key & 0x7f, at - done),
+                0x80 | 0x90 => self.let_go(channel, key & 0x7f, at - done),
                 0xa0..=0xe0 => self.push(at - done, channel, Action::Raw(message.data)),
                 _ => {}
             }

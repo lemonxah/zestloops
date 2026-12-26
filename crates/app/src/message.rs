@@ -14,6 +14,7 @@ use zeststepper_model::{
 
 use crate::browser::Tab;
 use crate::patch_view::Pick;
+use crate::record::{AtEnd, Begins};
 use crate::samples::Loaded;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -169,11 +170,13 @@ pub enum NotesAct {
     Done,
     Audition(Option<u8>),
     Scroll { ticks: f64, keys: f32 },
+    ScrollTo(f64),
     Zoom { factor: f32, tick: f64 },
     Snap(Snap),
     Tool(Tool),
     Chord(Chord),
     Ghosts,
+    Effects,
     Length(Tick),
     Quantise,
     Transpose(i32),
@@ -206,6 +209,7 @@ pub enum SongAct {
     Select(Vec<ClipId>),
     Pick(ClipId, Vec<ClipId>),
     Scroll { ticks: f64, lanes: f32 },
+    ScrollTo(f64),
     Zoom { factor: f32, tick: f64 },
     Seek(f64),
     Loop(Option<(Tick, Tick)>),
@@ -287,6 +291,8 @@ pub enum Popup {
     AddInstrument,
     ReplaceInstrument(ChannelId),
     AddEffect(TrackId),
+    AddChannelEffect(ChannelId),
+    AddPatternEffect(PatternId),
     AddRoute(TrackId),
     NoteTools,
     NoteProperty(bool),
@@ -485,7 +491,9 @@ pub enum SettingsAct {
     Reconnect,
     Transport(bool),
     LeadZestBay(bool),
-    CountIn(bool),
+    Begins(Begins),
+    AtEnd(AtEnd),
+    LinesUp(bool),
     Replaces(bool),
     Punches(bool),
     Cores(bool),
@@ -613,6 +621,11 @@ pub enum Message {
     InvertTrack(TrackId),
     ToggleSend(TrackId, TrackId),
     Effect(TrackId, DeviceChoice),
+    ChannelEffect(ChannelId, DeviceChoice),
+    PatternEffect(PatternId, DeviceChoice),
+    LimitSlot(SlotId, PatternId),
+    FreeSlot(SlotId),
+    RackScroll(f64),
     OpenSlot(SlotId),
     ToggleSlot(SlotId),
     MoveSlot(SlotId, i32),

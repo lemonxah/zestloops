@@ -9,7 +9,6 @@ use zest_host_ipc::{CatalogEntry, Scan};
 use crate::bay::{Move, Sessions};
 use crate::insert_view::{insert_name, is_insert};
 use zeststepper_audio::{AudioDevice, Capture, DeviceInfo, Group, Recording, Routes, TrackPort, track_ports};
-use zeststepper_engine::live::Take;
 use zeststepper_engine::{Controller, PlayMode, StretchKey};
 use zeststepper_link::{ActionDef, BayCommand, ZestBay};
 use zeststepper_model::note_tools::Property;
@@ -27,6 +26,7 @@ use crate::launch::Launches;
 use crate::message::{Dock, Message, Popup};
 use crate::motion::Motions;
 use crate::notes::NotesView;
+use crate::record::{PressedKeys, Recorder};
 use crate::samples::{self, Samples};
 use crate::settings::{self, Settings};
 use crate::song::SongView;
@@ -99,8 +99,10 @@ pub struct App {
     pub is_separating: bool,
     pub own: Option<OwnFolder>,
     pub samples: Samples,
-    pub(crate) passed: Option<f64>,
-    pub(crate) fresh: HashSet<(ChannelId, u32, u8)>,
+    pub(crate) recorder: Recorder,
+    pub(crate) midi_seen: (u32, Option<Instant>),
+    pub keyboards: Vec<String>,
+    pub(crate) pressed_keys: PressedKeys,
     pub placing: HashMap<SampleId, (f64, Option<LaneId>)>,
     pub settings: Settings,
     pub options: Options,
@@ -142,6 +144,7 @@ pub struct App {
     pub playing_page: bool,
     pub rack_graph: Option<Property>,
     pub rack_group: Option<String>,
+    pub rack_from: f64,
     pub plugin_search: String,
     pub notes: NotesView,
     pub song: SongView,
@@ -169,7 +172,6 @@ pub struct App {
     pub scan: Option<Scan>,
     pub scan_progress: Option<(usize, usize)>,
     pub size: Size,
-    pub take: Take,
     pub held: HashMap<iced::keyboard::key::Code, (ChannelId, u8)>,
     pub octave: i32,
     pub autosaved: (Instant, u64),
@@ -226,8 +228,10 @@ impl App {
             is_separating: false,
             own: options.isolated.then(OwnFolder::new),
             samples: Samples::default(),
-            passed: None,
-            fresh: HashSet::new(),
+            recorder: Recorder::default(),
+            midi_seen: (0, None),
+            keyboards: Vec::new(),
+            pressed_keys: PressedKeys::default(),
             placing: HashMap::new(),
             song_mode: false,
             record: false,
@@ -267,6 +271,7 @@ impl App {
             playing_page: false,
             rack_graph: None,
             rack_group: None,
+            rack_from: 0.0,
             plugin_search: String::new(),
             notes: NotesView::default(),
             song: SongView::new(ClipSource::Pattern(pattern)),
@@ -299,7 +304,6 @@ impl App {
             scan: None,
             scan_progress: None,
             size: Size::new(1500.0, 920.0),
-            take: Take::default(),
             held: HashMap::new(),
             octave: 0,
             autosaved: (Instant::now(), 0),
@@ -485,6 +489,7 @@ impl App {
             controller: self.settings.controller_port.clone().filter(|_| !self.settings.controller_script.is_empty()),
         });
         self.mend_links();
+        self.keyboards = self.device.keyboards();
         self.info = self.device.info();
         let answered = std::mem::replace(&mut self.answered, self.device.controller());
         if self.answered.is_some() && self.answered != answered && self.surface.is_some() {

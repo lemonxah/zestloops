@@ -386,8 +386,7 @@ impl App {
             field(
                 "Recording",
                 column![
-                    tick_box(s.count_in, "Count one bar before recording", move |on| act(SettingsAct::CountIn(on))),
-                    tick_box(s.replaces, "Replace the old notes of the channel", move |on| act(SettingsAct::Replaces(on))),
+                    label("The choices for notes are shown while the record button is on", SMALL, c.muted),
                     tick_box(s.punches, "Record sound only inside the loop", move |on| act(SettingsAct::Punches(on))),
                 ]
                 .spacing(6),

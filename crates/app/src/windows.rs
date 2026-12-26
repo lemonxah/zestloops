@@ -134,6 +134,11 @@ impl App {
         }
     }
 
+    pub fn page_width(&self, page: Dock) -> f32 {
+        let window = self.windows.pages.iter().find(|w| w.page == page);
+        window.map_or_else(|| self.main_width(), |w| w.size.width / self.settings.scale)
+    }
+
     pub fn page_height(&self, page: Dock) -> f32 {
         let window = self.windows.pages.iter().find(|w| w.page == page);
         window.map_or(self.dock_height, |w| w.size.height / self.settings.scale + TABS)

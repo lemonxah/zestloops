@@ -137,10 +137,13 @@ impl App {
             label(hint.unwrap_or_default(), SMALL, c.soft),
             space::horizontal(),
             bay,
-            label(dropouts, SMALL, c.warm),
-            press_at(label(load, SMALL, c.muted)).left(|at| Message::OpenPopup(Popup::Load, at)),
-            label(sound, SMALL, if self.info.connected { c.muted } else { c.warm }),
         ]
+        .extend((!self.keyboards.is_empty()).then(|| self.keyboard_light()))
+        .extend([
+            label(dropouts, SMALL, c.warm).into(),
+            press_at(label(load, SMALL, c.muted)).left(|at| Message::OpenPopup(Popup::Load, at)).into(),
+            label(sound, SMALL, if self.info.connected { c.muted } else { c.warm }).into(),
+        ])
         .spacing(16)
         .align_y(Alignment::Center);
         container(bar).padding([3, 10]).width(Length::Fill).style(theme::panel).into()

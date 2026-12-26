@@ -13,7 +13,7 @@ use crate::time::{Meter, MeterChange, MeterMap, TICKS_PER_STEP, Tick};
 pub const FORMAT_VERSION: u32 = 1;
 pub const MAX_TRACKS: usize = 500;
 pub const MAX_SLOTS: usize = 25;
-pub const MAX_STEPS: usize = 512;
+pub const MAX_STEPS: usize = 2048;
 pub const DEFAULT_KEY: u8 = 60;
 
 macro_rules! ids {
@@ -275,11 +275,17 @@ pub struct EffectSlot {
     pub goes_to: Option<TrackSource>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub comes_from: Option<TrackSource>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub only_in: Vec<PatternId>,
 }
 
 impl EffectSlot {
     pub fn new(id: SlotId, device: Device) -> Self {
-        Self { id, device, enabled: true, mix: 1.0, sidechain: None, goes_to: None, comes_from: None }
+        Self { id, device, enabled: true, mix: 1.0, sidechain: None, goes_to: None, comes_from: None, only_in: Vec::new() }
+    }
+
+    pub fn works_in(&self, pattern: PatternId) -> bool {
+        self.only_in.is_empty() || self.only_in.contains(&pattern)
     }
 }
 

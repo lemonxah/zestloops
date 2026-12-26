@@ -197,6 +197,7 @@ impl Project {
         for slot in &mut slots {
             slot.id = SlotId(self.fresh_id());
             slot.sidechain = slot.sidechain.filter(|t| self.track(*t).is_some());
+            slot.only_in.retain(|p| self.pattern(*p).is_some());
         }
         if let Some(track) = self.track_mut(id) {
             (track.volume, track.pan, track.width, track.invert) = (preset.volume, preset.pan, preset.width, preset.invert);
@@ -309,6 +310,28 @@ impl Project {
         }
         track.slots.push(EffectSlot::new(id, device));
         Some(id)
+    }
+
+    pub fn is_shared(&self, id: TrackId, channel: ChannelId) -> bool {
+        let others = self.channels.iter().filter(|c| c.id != channel).any(|c| c.track == id || c.outs.iter().any(|o| o.track == id));
+        let is_fed = self.tracks.iter().any(|t| t.sends.iter().any(|s| s.to == id));
+        let plays = self.clips.iter().any(|c| matches!(c.source, ClipSource::Audio { track, .. } if track == id));
+        id == self.master().id || others || is_fed || plays
+    }
+
+    pub fn own_track(&mut self, channel: ChannelId) -> Option<TrackId> {
+        let (name, color, old) = self.channel(channel).map(|c| (c.name.clone(), c.color, c.track))?;
+        if !self.is_shared(old, channel) {
+            return Some(old);
+        }
+        let new = self.add_track(&name);
+        if new == self.master().id {
+            return None;
+        }
+        let track = self.track_mut(new)?;
+        (track.color, track.sends) = (color, vec![Send::new(old, 1.0)]);
+        self.channel_mut(channel)?.track = new;
+        Some(new)
     }
 
     pub fn remove_effect(&mut self, id: SlotId) {
@@ -758,6 +781,10 @@ impl Project {
                 channel.track = master;
             }
             channel.outs.retain(|o| o.number > 0 && tracks.contains(&o.track));
+        }
+        let patterns: Vec<PatternId> = self.patterns.iter().map(|p| p.id).collect();
+        for slot in self.tracks.iter_mut().flat_map(|t| &mut t.slots) {
+            slot.keep_patterns(|id| patterns.contains(&id));
         }
         for track in &mut self.tracks {
             let own = track.id;

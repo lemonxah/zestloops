@@ -171,6 +171,9 @@ impl Writer<'_> {
             if slot.mix != 1.0 || slot.sidechain.is_some() {
                 self.left_out.insert("the mix level and key input of effects");
             }
+            if !slot.only_in.is_empty() {
+                self.left_out.insert("that an effect works only in some patterns");
+            }
         }
         self.xml.close("Devices");
         self.fader(ParamOwner::Track(track.id), track.mute, track.pan, track.volume, |new| {

@@ -2,7 +2,7 @@ use iced::keyboard::key::{Code, Physical};
 use iced::keyboard::{self, Key, Location, Modifiers};
 use zeststepper::app::{App, Options};
 use zeststepper::dialogs::Dialog;
-use zeststepper::message::{Dock, Message, SongAct};
+use zeststepper::message::{DeviceChoice, Dock, Message, SongAct};
 use zeststepper_model::{ClipSource, Note};
 
 const BOTH: Modifiers = Modifiers::CTRL.union(Modifiers::SHIFT);
@@ -136,4 +136,18 @@ fn a_pattern_is_transposed_by_a_typed_number() {
         let _ = app.update(Message::Submit);
         assert_eq!(app.current_pattern().notes_of(synth)[0].key, key);
     }
+}
+
+#[test]
+fn a_pattern_rendered_alone_keeps_its_own_effects_only() {
+    let mut app = app();
+    kick(&mut app);
+    let (pattern, master) = (app.pattern, app.project().master().id);
+    let _ = app.update(Message::Effect(master, DeviceChoice::BuiltIn("limiter")));
+    let _ = app.update(Message::PatternEffect(pattern, DeviceChoice::BuiltIn("flanger")));
+    let lane = app.project().lanes[0].id;
+    let _ = app.update(Message::Song(SongAct::Add { lane, start: 0 }));
+    let alone = zeststepper::bounce::alone(app.project(), app.project().clips[0].id).unwrap();
+    let left: Vec<_> = alone.master().slots.iter().map(|s| zeststepper::params::device_name(&s.device)).collect();
+    assert_eq!(left, ["Flanger"]);
 }

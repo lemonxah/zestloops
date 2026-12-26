@@ -1,13 +1,34 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
 
-use zeststepper_model::{ChannelId, Note, TICKS_PER_QUARTER, Tick};
+use zeststepper_model::{ChannelId, Note, PatternId, TICKS_PER_QUARTER, Tick};
 
 pub use crate::engine::LiveNote as Taken;
 use crate::engine::LiveNote;
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Open {
+    pub pattern: PatternId,
+    pub channel: ChannelId,
+    pub key: u8,
+    pub velocity: f32,
+    pub start: f64,
+    pub tick: f64,
+    pub seconds: f64,
+}
+
+impl Open {
+    pub fn held(&self, tick: f64, seconds: f64, turn: Option<f64>, bpm: f64) -> f64 {
+        let held = tick - self.tick;
+        let Some(turn) = turn.filter(|t| *t > 0.0) else { return held.max(0.0) };
+        let real = (seconds - self.seconds) * bpm / 60.0 * TICKS_PER_QUARTER as f64;
+        let turns = ((real - held) / turn).round().max(if held < 0.0 { 1.0 } else { 0.0 });
+        (held + turns * turn).clamp(0.0, turn)
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct Take {
-    open: HashMap<(ChannelId, u8), (f64, f32)>,
+    open: Vec<Open>,
 }
 
 pub fn snap(tick: f64, grid: Tick) -> Tick {
@@ -16,19 +37,19 @@ pub fn snap(tick: f64, grid: Tick) -> Tick {
 }
 
 impl Take {
-    pub fn feed(&mut self, channel: ChannelId, live: LiveNote, length: Tick, grid: Tick) -> Option<Note> {
-        if live.on {
-            if live.recording {
-                self.open.insert((channel, live.key), (live.tick, live.velocity));
-            }
-            return None;
-        }
-        let (start, velocity) = self.open.remove(&(channel, live.key))?;
-        let held = if live.tick >= start { live.tick - start } else { live.tick + length as f64 - start };
-        let start = snap(start, grid) % length.max(1);
-        let mut note = Note::new(start, snap(held, grid).max(grid.max(30)), live.key);
-        note.velocity = velocity;
-        Some(note)
+    pub fn press(&mut self, pattern: PatternId, channel: ChannelId, live: LiveNote, start: f64) {
+        self.release(channel, live.key);
+        let LiveNote { key, velocity, tick, seconds, .. } = live;
+        self.open.push(Open { pattern, channel, key, velocity, start, tick, seconds });
+    }
+
+    pub fn release(&mut self, channel: ChannelId, key: u8) -> Option<Open> {
+        let at = self.open.iter().position(|o| (o.channel, o.key) == (channel, key))?;
+        Some(self.open.remove(at))
+    }
+
+    pub fn open(&self) -> &[Open] {
+        &self.open
     }
 
     pub fn clear(&mut self) {
@@ -95,17 +116,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_take_becomes_notes_on_the_grid() {
+    fn a_held_key_is_measured_across_the_turn_of_the_loop() {
         let mut take = Take::default();
-        let id = ChannelId(1);
-        let live = |on, tick| LiveNote { channel: 0, key: 64, velocity: 0.5, on, tick, seconds: 0.0, running: true, recording: true };
-        assert_eq!(take.feed(id, live(true, 250.0), 3840, 240), None);
-        let note = take.feed(id, live(false, 700.0), 3840, 240).unwrap();
-        assert_eq!((note.start, note.length, note.key, note.velocity), (240, 480, 64, 0.5));
-        take.feed(id, live(true, 3800.0), 3840, 240);
-        let note = take.feed(id, live(false, 200.0), 3840, 240).unwrap();
-        assert_eq!((note.start, note.length), (0, 240));
-        assert_eq!(take.feed(id, live(false, 900.0), 3840, 240), None);
+        let (pattern, channel) = (PatternId(1), ChannelId(1));
+        let mut held = |from: f64, to: f64, seconds: f64, turn: Option<f64>| {
+            let live = LiveNote { channel: 0, key: 64, velocity: 0.5, on: true, tick: from, seconds: 1.0, running: true, recording: true };
+            take.press(pattern, channel, live, from);
+            let open = take.release(channel, 64).unwrap();
+            assert_eq!((open.start, open.velocity, take.release(channel, 64)), (from, 0.5, None));
+            open.held(to, 1.0 + seconds, turn, 120.0)
+        };
+        assert_eq!(held(250.0, 700.0, 450.0 / 1920.0, Some(3840.0)), 450.0);
+        assert_eq!(held(3800.0, 200.0, 240.0 / 1920.0, Some(3840.0)), 240.0);
+        assert_eq!(held(100.0, 200.0, 2.052, Some(3840.0)), 3840.0);
+        assert_eq!(held(100.0, 9000.0, 5.0, None), 8900.0);
     }
 
     #[test]

@@ -10,7 +10,8 @@ use zeststepper_model::{ChannelId, Meter, MeterMap, Note, PatternId, Tick};
 use crate::app::App;
 use crate::kit::{SMALL, choose, draw_text, icon_button, label, letter, line, menu_button, Place, rounded, scroll_lines};
 use crate::layer::{Layers, fingerprint};
-use crate::message::{Chord, Message, NotesAct, Popup, Snap, Tool};
+use crate::message::{Chord, Dock, Message, NotesAct, Popup, Snap, Tool};
+use crate::scroll_bar::ScrollBar;
 use crate::theme::{self, Look, colors, fade, mix, rgb};
 
 pub const KEYS_WIDTH: f32 = 64.0;
@@ -33,6 +34,7 @@ pub struct NotesView {
     pub tool: Tool,
     pub chord: Chord,
     pub ghosts: bool,
+    pub effects: Option<bool>,
     pub length: Tick,
     pub selected: HashSet<Key>,
     pub clipboard: Vec<Note>,
@@ -55,6 +57,7 @@ impl Default for NotesView {
             tool: Tool::Draw,
             chord: Chord::Single,
             ghosts: true,
+            effects: None,
             length: 240,
             selected: HashSet::new(),
             clipboard: Vec::new(),
@@ -78,6 +81,7 @@ pub fn is_black(key: u8) -> bool {
 
 pub struct Roll {
     pub notes: Vec<(Note, bool)>,
+    pub held: Vec<Note>,
     pub ghosts: Vec<(Note, Color, ChannelId)>,
     pub named: Option<String>,
     pub edges: bool,
@@ -94,6 +98,7 @@ pub struct Roll {
     pub playhead: Option<f64>,
     pub color: Color,
     pub sounding: Option<u8>,
+    pub pressed: u128,
     pub root: u8,
     pub note_scale: Scale,
     pub names: std::collections::BTreeMap<u8, String>,
@@ -381,7 +386,7 @@ impl Roll {
         let selected: Vec<bool> = self.notes.iter().map(|n| n.1).collect();
         let view = (self.from.to_bits(), self.scale.to_bits(), self.top.to_bits(), self.key_height.to_bits());
         let look = (self.root, self.note_scale as u8, self.property);
-        let shape = (self.grid, self.end, self.meter.beats, self.meter.unit, self.ghosts.len(), self.sounding, look, self.named.as_deref());
+        let shape = (self.grid, self.end, self.meter.beats, self.meter.unit, self.ghosts.len(), (self.sounding, self.pressed), look, self.named.as_deref());
         let hue = |c: Color| c.into_rgba8();
         fingerprint((self.revision, selected, view, shape, hue(self.color), hue(c.accent), hue(c.canvas)))
     }
@@ -496,13 +501,15 @@ impl Roll {
             let (white, black) = (rgb(0xe6e8ec), rgb(0x22252b));
             for key in self.key(bottom).max(0)..=self.key(RULER).min(127) {
                 let y = self.y(key);
-                let held = self.sounding == Some(key as u8);
+                let held = self.sounding == Some(key as u8) || self.pressed >> key & 1 == 1;
                 frame.fill_rectangle(Point::new(0.0, y), Size::new(KEYS_WIDTH - 1.0, self.key_height), white);
                 if is_black(key as u8) {
                     let color = if held { c.accent } else { black };
                     frame.fill_rectangle(Point::new(0.0, y), Size::new(KEYS_WIDTH * 0.6, self.key_height), color);
                     let middle = y + self.key_height / 2.0;
-                    line(frame, Point::new(KEYS_WIDTH * 0.6, middle), Point::new(KEYS_WIDTH, middle), rgb(0xa9adb5), 1.0);
+                    if !held {
+                        line(frame, Point::new(KEYS_WIDTH * 0.6, middle), Point::new(KEYS_WIDTH, middle), rgb(0xa9adb5), 1.0);
+                    }
                 } else if held {
                     frame.fill_rectangle(Point::new(0.0, y), Size::new(KEYS_WIDTH - 1.0, self.key_height), c.accent);
                 }
@@ -513,7 +520,7 @@ impl Roll {
                     let short: String = name.chars().take(11).collect();
                     frame.fill_rectangle(Point::new(0.0, y + 0.5), Size::new(KEYS_WIDTH - 1.0, self.key_height - 1.0), if held { c.accent } else { c.raised });
                     draw_text(frame, short, Point::new(5.0, y + self.key_height / 2.0), 10.0, if held { black } else { c.text }, Place::Left);
-                } else if key % 12 == 0 {
+                } else if key % 12 == 0 || held {
                     let at = Point::new(KEYS_WIDTH - 6.0, y + self.key_height / 2.0);
                     draw_text(frame, key_name(key as u8), at, 10.0, black, Place::Right);
                 }
@@ -638,6 +645,10 @@ impl canvas::Program<Message> for Roll {
         ];
         let mut drawn = state.layers.draw(self.key_of(), renderer, size, &steps);
         let mut frame = Frame::new(renderer, size);
+        let area = Rectangle::new(Point::new(KEYS_WIDTH, RULER), Size::new(size.width - KEYS_WIDTH, size.height - VELOCITY - RULER));
+        for b in self.held.iter().filter_map(|note| self.bounds(note).intersection(&area)) {
+            rounded(&mut frame, Point::new(b.x, b.y + 1.0), Size::new(b.width, (b.height - 2.0).max(1.0)), 3.0, c.danger);
+        }
         if let Some(x) = self.playhead.map(|t| self.x(t)).filter(|x| *x >= KEYS_WIDTH) {
             line(&mut frame, Point::new(x, 0.0), Point::new(x, size.height), c.accent, 1.5);
         }
@@ -729,6 +740,7 @@ impl App {
             named: self.chord_shown(pattern.notes_of(channel.id), playhead),
             edges: v.snap == Snap::Edges,
             notes,
+            held: self.held_notes(channel.id),
             ghosts,
             from: v.from,
             scale: v.scale,
@@ -743,6 +755,7 @@ impl App {
             playhead,
             color: rgb(channel.color),
             sounding: v.sounding.filter(|s| s.0 == channel.id).map(|s| s.1),
+            pressed: self.pressed_keys.0,
             root: v.root,
             note_scale: v.note_scale,
             property: v.property,
@@ -750,6 +763,10 @@ impl App {
             slide: v.slide,
             revision: fingerprint((self.history.revision(), self.history.generation(), channel.id, pattern.id)),
         }
+    }
+
+    pub fn effects_beside_notes(&self) -> bool {
+        self.notes.effects.unwrap_or(self.main_width() >= 900.0 || self.page_height(Dock::Notes) >= 480.0)
     }
 
     pub fn notes_view(&self) -> Element<'_, Message> {
@@ -764,6 +781,14 @@ impl App {
         let tool = |name: &str, hint: &str, tool: Tool| {
             icon_button(name, hint, if v.tool == tool { Look::On } else { Look::Plain }, act(NotesAct::Tool(tool)))
         };
+        let along = ScrollBar {
+            from: v.from,
+            per_pixel: 1.0 / v.scale as f64,
+            whole: self.current_pattern().length() as f64,
+            room: 0.25,
+            inset: KEYS_WIDTH,
+            to: |from| Message::Notes(NotesAct::ScrollTo(from)),
+        };
         let channels: Vec<ChannelName> = project.channels.iter().map(|c| ChannelName(c.id, c.name.clone())).collect();
         let current = channels.iter().find(|n| n.0 == channel.id).cloned();
         let tools = row![
@@ -777,6 +802,12 @@ impl App {
             named("Chord", choose(Chord::ALL.to_vec(), Some(v.chord), 104, |s| Message::Notes(NotesAct::Chord(s)))),
             letter("G", "Show the notes of the other channels", v.ghosts, c.audio, Message::Notes(NotesAct::Ghosts)),
             letter("S", "Slide notes: a held note moves to their key", v.slide, c.warm, Message::Notes(NotesAct::Slide)),
+            icon_button(
+                "knob",
+                "Show the effects of this channel and of the pattern",
+                if self.effects_beside_notes() { Look::On } else { Look::Plain },
+                act(NotesAct::Effects),
+            ),
         ]
         .spacing(6)
         .align_y(Alignment::Center);
@@ -799,9 +830,14 @@ impl App {
         } else {
             row![tools, space::horizontal(), actions].spacing(6).align_y(Alignment::Center).into()
         };
+        let mut top = column![bar].spacing(6);
+        if self.effects_beside_notes() {
+            top = top.push(self.effects_strip());
+        }
         column![
-            container(bar).padding([6, 10]).width(Length::Fill),
+            container(top).padding([6, 10]).width(Length::Fill),
             canvas::Canvas::new(roll).width(Length::Fill).height(Length::Fill),
+            along.view(),
         ]
         .into()
     }

@@ -142,6 +142,13 @@ impl AudioDevice {
         if let Self::Jack(device) = self { device.controller() } else { None }
     }
 
+    pub fn keyboards(&self) -> Vec<String> {
+        match self {
+            Self::Jack(device) => device.keyboards(),
+            Self::Null(_) => Vec::new(),
+        }
+    }
+
     pub fn controllers(&self) -> Vec<String> {
         match self {
             Self::Jack(device) => device.controllers(),

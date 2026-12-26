@@ -192,7 +192,7 @@ impl App {
         let layers: Vec<&Part> = patch.parts.iter().filter(|p| key_of(p) == Some(key)).collect();
         let is_picked = matches!(self.pick, Pick::Part(id) if layers.iter().any(|p| p.id == id));
         let is_on = layers.iter().any(|p| p.mix.on);
-        let held = self.notes.sounding.is_some_and(|s| s.1 == key);
+        let held = self.notes.sounding.is_some_and(|s| s.1 == key) || self.pressed_keys.0 >> key & 1 == 1;
         let back = match (layers.is_empty(), held) {
             (true, _) => c.inset,
             (_, true) => color,

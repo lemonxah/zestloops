@@ -457,7 +457,12 @@ impl App {
                 if has_key {
                     head = head.push(self.key_input(slot.id, slot.sidechain));
                 }
+                let pattern = self.current_pattern();
+                let look = if slot.only_in.contains(&pattern.id) { Look::On } else { Look::Raised };
+                let only = text_button(format!("Only in {}", pattern.name), look, Some(Message::LimitSlot(slot.id, pattern.id)));
+                let hint = self.limit_text(slot).unwrap_or_else(|| "Works in every pattern".into());
                 head = head
+                    .push(tip(only, hint))
                     .push(icon_button("power", "Switch on or off", if slot.enabled { Look::On } else { Look::Plain }, Some(Message::ToggleSlot(slot.id))))
                     .push(icon_button("trash", "Remove the effect", Look::Plain, Some(Message::RemoveSlot(slot.id))));
             }
@@ -474,10 +479,11 @@ impl App {
             }
             _ => {}
         }
+        let beside = self.is_beside(self.slot).then(|| container(self.effects_strip()).padding(iced::Padding { bottom: 8.0, ..Default::default() }));
         if let Device::Patch(patch) = device_
             && (!self.playing_page || slot.is_some())
         {
-            return column![container(head).padding([8, 0]), self.patch_page(owner, patch, color)].spacing(4).padding([0, 12]).into();
+            return column![container(head).padding([8, 0]), beside, self.patch_page(owner, patch, color)].spacing(4).padding([0, 12]).into();
         }
         let mut body = column![].spacing(16);
         if let (PluginOwner::Channel(id), true) = (owner, self.playing_page) {
@@ -489,7 +495,7 @@ impl App {
         let list = scrollable(container(body).padding(iced::Padding { right: 14.0, bottom: 14.0, ..Default::default() }).width(Length::Fill))
             .style(theme::scroll)
             .height(Length::Fill);
-        column![container(head).padding([8, 0]), list].spacing(4).padding([0, 12]).into()
+        column![container(head).padding([8, 0]), beside, list].spacing(4).padding([0, 12]).into()
     }
 
     fn inputs_of(&self, plugin: &zeststepper_model::PluginRef) -> Option<u64> {

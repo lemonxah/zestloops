@@ -6,13 +6,13 @@ use rtrb::{Consumer, Producer, RingBuffer};
 use zeststepper_dsp::common::Smooth;
 use zeststepper_dsp::{ParamSpec, Scale, create_effect, create_instrument, device};
 use zeststepper_model::patch::{CHOKES, PartMix, Patch, split_param};
-use zeststepper_model::{Channel, ChannelId, ChannelOut, Device, MixerTrack, ParamOwner, ParamTarget, Project, SlotId, TempoMap, TrackId};
+use zeststepper_model::{Channel, ChannelId, ChannelOut, Device, MixerTrack, ParamOwner, ParamTarget, PatternId, Project, SlotId, TempoMap, TrackId};
 
 use crate::bank::SampleBank;
 use crate::crew::Plan;
 use crate::engine::{Engine, LiveNote, Message, Reply, TAP};
 use crate::graph::{
-    ChannelNode, EffectNode, Focus, Graph, InstrumentNode, KeyInput, Mix, MixParam, Origin, OutNode, ParamRef, FeedNode, SlotNode,
+    ChannelNode, EffectNode, Focus, Gate, Graph, InstrumentNode, KeyInput, Mix, MixParam, Origin, OutNode, ParamRef, FeedNode, SlotNode,
     StereoDelay, TrackNode, TrackPorts, stereo,
 };
 use crate::insert::{self, Insert};
@@ -55,6 +55,7 @@ struct SlotShape {
     id: SlotId,
     device: DeviceShape,
     key: Option<TrackId>,
+    is_gated: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -79,6 +80,12 @@ struct Layout {
     slots: HashMap<SlotId, (u32, u32)>,
     sends: HashMap<(TrackId, TrackId), (u32, u32)>,
     params: Vec<(ParamRef, f32)>,
+}
+
+impl Layout {
+    fn gate(&self, id: SlotId) -> Option<(u32, u32)> {
+        self.slots.get(&id).copied().filter(|(t, s)| self.shape.tracks[*t as usize].slots[*s as usize].is_gated)
+    }
 }
 
 pub struct Controller {
@@ -260,6 +267,7 @@ impl Controller {
             }
             PartDevice::Changes(Box::new(SlotNode {
                 id: 0,
+                gate: None,
                 origin: Origin::Moved,
                 device: self.effect(&part.device, owner, samples),
                 mix: Smooth::new(if part.mix.on { part.mix.mix } else { 0.0 }, self.rate),
@@ -304,6 +312,7 @@ impl Controller {
                     id: s.id,
                     device: self.device_shape(&s.device, PluginOwner::Slot(s.id), samples),
                     key: s.sidechain,
+                    is_gated: !s.only_in.is_empty() || self.layout.gate(s.id).is_some(),
                 })
                 .collect(),
             sends: t.sends.iter().map(|s| (s.to, s.before)).collect(),
@@ -422,6 +431,7 @@ impl Controller {
                 });
                 slots.push(SlotNode {
                     id: slot.id.0,
+                    gate: slot_shape.is_gated.then(|| Gate::new(arrivals[i] + before, slot_shape.device.latency, self.rate)),
                     origin: kept.map_or(Origin::New(()), |(t, s)| Origin::KeptSlot(t, s)),
                     device: match kept {
                         Some(_) => EffectNode::Pass,
@@ -685,6 +695,7 @@ impl Controller {
                     track: &|id| layout.tracks.get(&id).copied(),
                     param: &|target| Self::resolve(layout, project, target),
                     spec: &|target| self.spec(project, target),
+                    gate: &|id| layout.gate(id),
                     samples,
                 },
             );
@@ -877,8 +888,12 @@ fn same_music(a: &Arc<Project>, b: &Arc<Project>) -> bool {
     fn same<T>(a: &[Arc<T>], b: &[Arc<T>]) -> bool {
         a.len() == b.len() && a.iter().zip(b).all(|(a, b)| Arc::ptr_eq(a, b))
     }
+    fn limits(project: &Project) -> impl Iterator<Item = (SlotId, &[PatternId])> {
+        project.tracks.iter().flat_map(|t| &t.slots).filter(|s| !s.only_in.is_empty()).map(|s| (s.id, s.only_in.as_slice()))
+    }
     Arc::ptr_eq(a, b)
-        || (same(&a.patterns, &b.patterns)
+        || (limits(a).eq(limits(b))
+            && same(&a.patterns, &b.patterns)
             && same(&a.automations, &b.automations)
             && a.clips == b.clips
             && a.lanes == b.lanes

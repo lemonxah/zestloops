@@ -282,6 +282,10 @@ impl JackDevice {
         self.wiring.has_controller(self.running.client()).then(|| self.state.answered.load(Relaxed))
     }
 
+    pub fn keyboards(&self) -> Vec<String> {
+        self.wiring.keyboards(self.running.client())
+    }
+
     pub fn controllers(&self) -> Vec<String> {
         controllers(self.running.client())
     }

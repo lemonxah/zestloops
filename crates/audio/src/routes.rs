@@ -94,6 +94,17 @@ pub fn sinks(client: &Client) -> Vec<Group> {
     list
 }
 
+pub fn device_name(port: &str) -> String {
+    let (client, rest) = port.split_once(':').unwrap_or((port, ""));
+    if !matches!(client, "Midi-Bridge" | "a2j" | "system") {
+        return client.trim().into();
+    }
+    let name = rest.split(": ").next().unwrap_or(rest).trim();
+    let name = name.trim_end_matches("(capture)").trim_end();
+    let numbered = name.rsplit_once(" [").filter(|(_, number)| number.trim_end_matches(']').bytes().all(|b| b.is_ascii_digit()));
+    numbered.map_or(name, |(name, _)| name).trim().into()
+}
+
 pub fn round_trip(client: &Client, input: &str, output: &str) -> usize {
     let latency = |name: &str, kind| {
         let range = client.port_by_name(name).and_then(|p| p.get_latency_range(kind).ok());
@@ -188,6 +199,15 @@ impl Wiring {
         self.keyboards = present.into_iter().collect();
     }
 
+    pub fn keyboards(&self, client: &Client) -> Vec<String> {
+        let own = client.name();
+        let ports = client.port_by_name(&self.midi).and_then(|p| p.get_connections().ok()).unwrap_or_default();
+        let mut names: Vec<String> = ports.iter().filter(|p| p.split(':').next() != Some(own)).map(|p| device_name(p)).collect();
+        names.sort();
+        names.dedup();
+        names
+    }
+
     pub fn is_heard(&self, client: &Client) -> bool {
         let linked = |name: &String| client.port_by_name(name).and_then(|p| p.connected_count().ok()).is_some_and(|n| n > 0);
         self.outputs.iter().any(linked)
@@ -214,6 +234,18 @@ impl Wiring {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_keyboard_is_called_by_its_own_name() {
+        let names = [
+            ("Midi-Bridge:Roland Digital Piano: MIDI 1 (capture)", "Roland Digital Piano"),
+            ("Midi-Bridge:Keys (capture): Keys MIDI 1", "Keys"),
+            ("a2j:Grid 8x8 [28] (capture): Grid 8x8 MIDI 1", "Grid 8x8"),
+            ("system:midi_capture_1", "midi_capture_1"),
+            ("Virtual Keyboard:out_1", "Virtual Keyboard"),
+        ];
+        names.iter().for_each(|(port, name)| assert_eq!(device_name(port), *name));
+    }
 
     fn names(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| s.to_string()).collect()

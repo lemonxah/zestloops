@@ -25,7 +25,7 @@ impl App {
     }
 
     pub fn song_act(&mut self, act: SongAct) -> Task<Message> {
-        if !matches!(act, SongAct::Scroll { .. } | SongAct::Zoom { .. }) {
+        if !matches!(act, SongAct::Scroll { .. } | SongAct::ScrollTo(_) | SongAct::Zoom { .. }) {
             self.focus = Focus::Song;
         }
         match act {
@@ -83,6 +83,7 @@ impl App {
                 self.song.from = (self.song.from + ticks).max(0.0);
                 self.song.top = (self.song.top + lanes).clamp(0.0, last.max(0.0));
             }
+            SongAct::ScrollTo(from) => self.song.from = from.max(0.0),
             SongAct::Zoom { factor, tick } => {
                 let old = self.song.scale;
                 self.song.scale = (old * factor).clamp(0.0008, 0.6);

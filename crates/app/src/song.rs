@@ -18,6 +18,7 @@ use crate::launch::LaunchLook;
 use crate::message::{LaunchAct, Message, Popup, Snap, SongAct, Tool};
 use crate::notes::{PULL, RULER, draw_band, draw_ruler, pulled, snapped};
 use crate::samples::Peaks;
+use crate::scroll_bar::ScrollBar;
 use crate::theme::{self, Look, colors, fade, mix, rgb};
 
 pub const HEAD: f32 = 132.0;
@@ -634,9 +635,10 @@ impl Lanes {
                 draw_text(frame, name, Point::new(left, b.y + TITLE / 2.0), 10.0, theme::readable_on(color), Place::Left);
             }
         }
-        let edge = if view.selected { c.text } else { fade(c.canvas, 0.9) };
-        let path = Path::rounded_rectangle(b.position(), b.size(), 4.0.into());
-        frame.stroke(&path, Stroke::default().with_color(edge).with_width(if view.selected { 1.5 } else { 1.0 }));
+        let (edge, width, inside) = if view.selected { (c.text, 1.5, 1.25) } else { (fade(c.canvas, 0.9), 1.0, 0.0) };
+        let size = Size::new((b.width - 2.0 * inside).max(0.0), (b.height - 2.0 * inside).max(0.0));
+        let path = Path::rounded_rectangle(Point::new(b.x + inside, b.y + inside), size, (4.0 - inside).into());
+        frame.stroke(&path, Stroke::default().with_color(edge).with_width(width));
     }
 
     fn draw_pattern(&self, frame: &mut Frame, view: &ClipView, pattern: &Pattern, body: Rectangle, clip: Rectangle, color: Color) {
@@ -1162,6 +1164,14 @@ impl App {
             .align_y(Alignment::Center)
             .into()
         };
+        let along = ScrollBar {
+            from: v.from,
+            per_pixel: 1.0 / v.scale as f64,
+            whole: project.song_length() as f64,
+            room: 0.5,
+            inset: HEAD,
+            to: |from| Message::Song(SongAct::ScrollTo(from)),
+        };
         let bar = row![
             crate::kit::menu_button(crate::kit::chip("song", arrangement), "Arrangements", |at| Message::OpenPopup(Popup::Arrangement, at)),
             tool("pencil", "Place clips", Tool::Draw),
@@ -1188,6 +1198,7 @@ impl App {
         column![
             container(bar).padding([6, 10]).width(Length::Fill),
             self.drop_zone(Spot::Song, canvas::Canvas::new(lanes).width(Length::Fill).height(Length::Fill)),
+            along.view(),
         ]
         .into()
     }

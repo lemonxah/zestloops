@@ -8,7 +8,7 @@ use crate::BLOCK;
 use crate::bank::SampleBank;
 use crate::controller::Controller;
 use crate::crew::helper_count;
-use crate::engine::Message;
+use crate::engine::{Message, Start};
 use crate::score::PlayMode;
 
 const LOAD_WAIT: Duration = Duration::from_secs(60);
@@ -75,7 +75,7 @@ pub fn render(
         engine.process(&mut left, &mut right, &[]);
     }
     controller.send(Message::Seek(settings.start));
-    controller.send(Message::Play { count_in: false });
+    controller.send(Message::Play(Start::Now));
     let mut skip = engine.latency();
     let mut waits: Vec<usize> = stems.iter().map(|(_, index)| engine.track_latency(*index)).collect();
     let mut tail = 0usize;

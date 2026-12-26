@@ -145,7 +145,7 @@ pub const HINTS: &[(&str, &str)] = &[
     ("Alt while dragging", "Do not snap to the grid"),
     ("Shift while dragging", "Fine control"),
     ("Ctrl+wheel", "Zoom in notes and song"),
-    ("Shift+wheel", "Scroll sideways in notes and song"),
+    ("Shift+wheel", "Scroll sideways in notes, song and rack"),
     ("Alt+wheel", "Height of the song tracks"),
 ];
 

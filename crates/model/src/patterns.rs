@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use crate::edit::color;
-use crate::{AutomationId, ClipSource, ParamOwner, Pattern, PatternId, Project};
+use crate::{AutomationId, ClipSource, EffectSlot, MixerTrack, ParamOwner, Pattern, PatternId, Project, SlotId};
 
 fn is_plain(name: &str) -> bool {
     name.strip_prefix("Pattern ").is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
@@ -14,6 +14,16 @@ impl Pattern {
     }
 }
 
+impl EffectSlot {
+    pub(crate) fn keep_patterns(&mut self, is_kept: impl Fn(PatternId) -> bool) {
+        let was_limited = !self.only_in.is_empty();
+        self.only_in.retain(|p| is_kept(*p));
+        if was_limited && self.only_in.is_empty() {
+            self.enabled = false;
+        }
+    }
+}
+
 impl Project {
     fn place_of(&self, id: PatternId) -> Option<usize> {
         self.patterns.iter().position(|p| p.id == id)
@@ -22,6 +32,28 @@ impl Project {
     fn renew_moves(&mut self, pattern: &mut Pattern) {
         for moves in &mut pattern.moves {
             Arc::make_mut(moves).id = AutomationId(self.fresh_id());
+        }
+    }
+
+    fn share_effects(&mut self, from: PatternId, to: PatternId) {
+        for slot in self.tracks.iter_mut().flat_map(|t| &mut t.slots).filter(|s| s.only_in.contains(&from)) {
+            slot.only_in.push(to);
+        }
+    }
+
+    pub fn effects_only_in(&self, id: PatternId) -> impl Iterator<Item = (&MixerTrack, &EffectSlot)> {
+        let slots = self.tracks.iter().flat_map(|t| t.slots.iter().map(move |s| (t, s)));
+        slots.filter(move |(_, s)| s.only_in.contains(&id))
+    }
+
+    pub fn limit_effect(&mut self, slot: SlotId, pattern: PatternId) {
+        if let Some(slot) = self.slot_mut(slot) {
+            match slot.only_in.iter().position(|p| *p == pattern) {
+                Some(at) => {
+                    slot.only_in.remove(at);
+                }
+                None => slot.only_in.push(pattern),
+            }
         }
     }
 
@@ -76,6 +108,7 @@ impl Project {
         let new = copy.id;
         let at = self.place_of(id).map_or(self.patterns.len(), |i| i + 1);
         self.patterns.insert(at, Arc::new(copy));
+        self.share_effects(id, new);
         Some(new)
     }
 
@@ -100,6 +133,7 @@ impl Project {
             };
             self.renew_moves(&mut part);
             made.push(part.id);
+            self.share_effects(id, part.id);
             self.patterns.insert(at + made.len(), Arc::new(part));
         }
         made
@@ -118,6 +152,7 @@ impl Project {
     pub fn remove_pattern(&mut self, id: PatternId) {
         self.patterns.retain(|p| p.id != id);
         self.clip_lists().for_each(|clips| clips.retain(|c| c.source != ClipSource::Pattern(id)));
+        self.tracks.iter_mut().flat_map(|t| &mut t.slots).for_each(|s| s.keep_patterns(|p| p != id));
         if self.patterns.is_empty() {
             self.add_pattern();
         }
@@ -174,6 +209,41 @@ mod tests {
         assert!(first.notes_of(synth).is_empty() && first.notes_of(kick).len() == 1 && first.moves.is_empty());
         assert!(second.notes_of(kick).is_empty() && second.notes_of(synth)[0].key == 64);
         assert!(second.moves.len() == 1 && second.moves[0].id != moves);
+    }
+
+    #[test]
+    fn effects_follow_the_patterns_they_are_limited_to() {
+        let mut p = Project::starter();
+        let (first, second, master) = (p.patterns[0].id, p.add_pattern(), p.master().id);
+        let slot = p.add_effect(master, crate::Device::built_in("flanger")).unwrap();
+        let of = |p: &Project| (p.slot(slot).unwrap().only_in.clone(), p.slot(slot).unwrap().enabled);
+        assert!(p.slot(slot).unwrap().works_in(first) && p.effects_only_in(first).count() == 0);
+        p.limit_effect(slot, first);
+        assert!(p.slot(slot).unwrap().works_in(first) && !p.slot(slot).unwrap().works_in(second));
+        assert_eq!(p.effects_only_in(first).map(|(t, s)| (t.id, s.id)).collect::<Vec<_>>(), [(master, slot)]);
+        let copy = p.clone_pattern(first).unwrap();
+        assert_eq!(of(&p), (vec![first, copy], true));
+        p.remove_pattern(first);
+        p.limit_effect(slot, second);
+        assert_eq!(of(&p), (vec![copy, second], true));
+        p.remove_pattern(copy);
+        p.remove_pattern(second);
+        assert_eq!(of(&p), (vec![], false));
+    }
+
+    #[test]
+    fn a_channel_gets_a_track_of_its_own_on_the_way_to_the_old_one() {
+        let mut p = Project::empty();
+        let (a, b) = (p.add_channel("A", crate::Device::built_in("drum")), p.add_channel("B", crate::Device::built_in("drum")));
+        let bus = p.add_track("Bus");
+        for id in [a, b] {
+            p.channel_mut(id).unwrap().track = bus;
+        }
+        let own = p.own_track(a).unwrap();
+        assert!(own != bus && p.channel(a).unwrap().track == own && p.channel(b).unwrap().track == bus);
+        let sends: Vec<_> = p.track(own).unwrap().sends.iter().map(|s| (s.to, s.level)).collect();
+        assert_eq!((sends, p.own_track(a)), (vec![(bus, 1.0)], Some(own)));
+        assert!(p.is_shared(bus, b) && p.is_shared(p.master().id, a) && !p.is_shared(own, a));
     }
 
     #[test]

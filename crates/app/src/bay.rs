@@ -25,7 +25,7 @@ pub struct Move {
 }
 
 fn is_movable(slot: &EffectSlot) -> bool {
-    slot.enabled && slot.mix == 1.0 && slot.sidechain.is_none() && matches!(slot.device, Device::Plugin(_))
+    slot.enabled && slot.mix == 1.0 && slot.sidechain.is_none() && slot.only_in.is_empty() && matches!(slot.device, Device::Plugin(_))
 }
 
 pub fn runs(slots: &[EffectSlot]) -> Vec<Vec<EffectSlot>> {

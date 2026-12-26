@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use zest_host_ipc::CatalogEntry;
 use zeststepper_audio::Route;
 
+use crate::record::{AtEnd, Begins};
 use crate::windows::PageSize;
 
 pub const SOUND: &str = "sound:";
@@ -23,7 +24,9 @@ pub struct Settings {
     pub hears_keyboards: bool,
     pub shares_transport: bool,
     pub leads_zestbay: bool,
-    pub count_in: bool,
+    pub begins: Begins,
+    pub at_end: AtEnd,
+    pub lines_up: bool,
     pub replaces: bool,
     pub punches: bool,
     pub one_core: bool,
@@ -62,7 +65,9 @@ impl Default for Settings {
             hears_keyboards: true,
             shares_transport: true,
             leads_zestbay: true,
-            count_in: true,
+            begins: Begins::default(),
+            at_end: AtEnd::default(),
+            lines_up: true,
             replaces: false,
             punches: false,
             one_core: false,

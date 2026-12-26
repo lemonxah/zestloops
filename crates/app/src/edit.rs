@@ -3,11 +3,11 @@ use std::time::Duration;
 
 use iced::Task;
 use zeststepper_audio::sample_file;
-use zeststepper_engine::{PluginOwner, live};
+use zeststepper_engine::PluginOwner;
 use zeststepper_model::edit::COLORS;
 use zeststepper_model::{
     ChannelId, ClipSource, Device, LaneId, Note, ParamOwner, ParamTarget, Patch, PluginRef, Project, SampleId, SlotId,
-    TICKS_PER_QUARTER, TICKS_PER_STEP, Tick, TrackId,
+    TICKS_PER_QUARTER, TICKS_PER_STEP, Tick,
 };
 
 use crate::app::App;
@@ -162,18 +162,6 @@ impl App {
         self.select_channel(id);
         if opens {
             self.show_page(Dock::Device);
-        }
-    }
-
-    pub fn add_effect(&mut self, track: TrackId, choice: &DeviceChoice) {
-        let Some((_, device)) = self.device_of(choice) else { return };
-        match self.edit("Add effect", |p| p.add_effect(track, device)) {
-            Some(slot) => {
-                self.track = track;
-                self.slot = Some(slot);
-                self.show_page(Dock::Device);
-            }
-            None => self.error(format!("A mixer track holds {} effects at most", zeststepper_model::MAX_SLOTS)),
         }
     }
 
@@ -524,87 +512,6 @@ impl App {
             p.set_notes(pattern, channel, moved.collect());
         });
     }
-
-    pub fn write_played(&mut self) {
-        let project = self.project();
-        let Some(phrase) = self.played.last_phrase(project.bpm) else {
-            return self.toast("Nothing has been played yet");
-        };
-        let bar = project.meter.ticks_per_bar();
-        let from = phrase.place.map_or(0, |tick| tick.round() as Tick % bar.max(1));
-        let end = phrase.notes.iter().map(|(_, n)| from + n.start + 1).max().unwrap_or(1);
-        let steps = (end.div_ceil(bar) * bar).div_ceil(TICKS_PER_STEP).min(zeststepper_model::MAX_STEPS as Tick) as usize;
-        let mut new = None;
-        self.edit("Write what was played", |p| {
-            let id = p.add_pattern();
-            new = Some(id);
-            if let Some(pattern) = p.pattern_mut(id) {
-                (pattern.name, pattern.steps) = ("Played".into(), steps);
-            }
-            let mut parts: std::collections::BTreeMap<ChannelId, Vec<Note>> = Default::default();
-            for (channel, note) in phrase.notes.iter().filter(|(id, _)| p.channel(*id).is_some()) {
-                parts.entry(*channel).or_default().push(Note { start: from + note.start, ..*note });
-            }
-            let limit = steps as Tick * TICKS_PER_STEP;
-            for (channel, notes) in parts {
-                p.set_notes(id, channel, notes.into_iter().filter(|n| n.start < limit).collect());
-            }
-        });
-        if let Some(id) = new {
-            self.choose_pattern(id);
-            self.toast("Wrote what was played into a new pattern");
-        }
-    }
-
-    pub fn replace_passed(&mut self, is_recording: bool) {
-        let now = self.pattern_tick().filter(|_| is_recording && self.settings.replaces);
-        let last = std::mem::replace(&mut self.passed, now);
-        let (Some(now), Some(channel)) = (now, self.channel) else { return };
-        let last = last.unwrap_or(if now < TICKS_PER_STEP as f64 { 0.0 } else { now });
-        let gone = |start: Tick| {
-            let start = start as f64;
-            if now >= last { start >= last && start < now } else { start >= last || start < now }
-        };
-        let is_old = |note: &Note| gone(note.start) && !self.fresh.contains(&(channel, note.start, note.key));
-        let kept: Vec<Note> = self.current_pattern().notes_of(channel).iter().filter(|n| !is_old(n)).copied().collect();
-        if kept.len() < self.current_pattern().notes_of(channel).len() {
-            let pattern = self.pattern;
-            self.drag_edit("recording", "Record notes", |p| p.set_notes(pattern, channel, kept));
-        }
-    }
-
-    pub fn record_live(&mut self, notes: Vec<(ChannelId, live::Taken)>) {
-        let grid = self.notes.snap.ticks(self.project().meter).clamp(1, TICKS_PER_STEP * 4);
-        let length = self.current_pattern().length();
-        for (channel, mut live) in notes {
-            let heard = self.auditions.iter().position(|a| live.on && *a == (channel, live.key));
-            match heard {
-                Some(at) => _ = self.auditions.swap_remove(at),
-                None => self.played.keep(channel, live),
-            }
-            if self.song_mode {
-                let pattern = ClipSource::Pattern(self.pattern);
-                let inside = |c: &&zeststepper_model::Clip| {
-                    c.source == pattern && (c.start as f64) <= live.tick && live.tick < c.end() as f64
-                };
-                match self.project().clips.iter().find(inside) {
-                    Some(clip) => live.tick = (live.tick - clip.start as f64 + clip.offset as f64) % length as f64,
-                    None if live.on => live.recording = false,
-                    None => {}
-                }
-            }
-            if let Some(note) = self.take.feed(channel, live, length, grid) {
-                let pattern = self.pattern;
-                self.fresh.insert((channel, note.start, note.key));
-                self.drag_edit("recording", "Record notes", |p| {
-                    let mut notes = p.pattern(pattern).map(|p| p.notes_of(channel).to_vec()).unwrap_or_default();
-                    notes.retain(|n| (n.start, n.key) != (note.start, note.key));
-                    notes.push(note);
-                    p.set_notes(pattern, channel, notes);
-                });
-            }
-        }
-    }
 }
 
 pub fn focus_input() -> Task<Message> {
@@ -620,7 +527,7 @@ mod tests {
 
     #[test]
     fn typed_values_are_read_in_the_unit_that_is_shown() {
-        let track = |param: &str| params::track(TrackId(1), param);
+        let track = |param: &str| params::track(zeststepper_model::TrackId(1), param);
         assert_eq!(parse_value(&track("volume"), "", "0 dB"), Some(1.0));
         assert_eq!(parse_value(&track("pan"), "", "50% left"), Some(-0.5));
         assert_eq!(parse_value(&track("width"), "", "150%"), Some(1.5));

@@ -5391,7 +5391,8 @@ dependencies = [
 
 [[package]]
 name = "zest-host"
-version = "1.7.0"
+version = "0.1.0"
+source = "git+https://github.com/lemonxah/zest-host?rev=21bbb8c2a44706f97b51a092f423a42d65970ba2#21bbb8c2a44706f97b51a092f423a42d65970ba2"
 dependencies = [
  "base64 0.23.1",
  "clap-sys",
@@ -5411,7 +5412,8 @@ dependencies = [
 
 [[package]]
 name = "zest-host-ipc"
-version = "1.7.0"
+version = "0.1.0"
+source = "git+https://github.com/lemonxah/zest-host?rev=21bbb8c2a44706f97b51a092f423a42d65970ba2#21bbb8c2a44706f97b51a092f423a42d65970ba2"
 dependencies = [
  "libc",
  "log",
@@ -5433,7 +5435,8 @@ dependencies = [
 
 [[package]]
 name = "zestbay-ui-toolkit"
-version = "1.7.0"
+version = "0.1.0"
+source = "git+https://github.com/lemonxah/zest-host?rev=21bbb8c2a44706f97b51a092f423a42d65970ba2#21bbb8c2a44706f97b51a092f423a42d65970ba2"
 dependencies = [
  "libc",
 ]

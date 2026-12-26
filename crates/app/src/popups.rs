@@ -325,6 +325,7 @@ impl App {
             Item::Colours(what, channel.color),
             act("keys", "Open the notes", Message::OpenNotes(id)),
             act("knob", "Open the instrument", Message::OpenChannel(id)),
+            act("plus", "Add an effect", Message::OpenPopup(Popup::AddChannelEffect(id), at)),
             act("mixer", "Give it its own mixer track", Message::RouteToNewTrack(id)),
         ];
         if self.outs_of(channel).0 > 1 {
@@ -517,13 +518,21 @@ impl App {
     }
 
     fn slot_items(&self, id: SlotId) -> Vec<Item> {
-        vec![
+        let Some(slot) = self.project().slot(id) else { return Vec::new() };
+        let pattern = self.current_pattern();
+        let is_limited = slot.only_in.contains(&pattern.id);
+        let mut items = vec![
+            Item::Title(params::device_name(&slot.device)),
             act("knob", "Open", Message::OpenSlot(id)),
             act("power", "Switch on or off", Message::ToggleSlot(id)),
             act("up", "Move up", Message::MoveSlot(id, -1)),
             act("down", "Move down", Message::MoveSlot(id, 1)),
             act("trash", "Remove", Message::RemoveSlot(id)),
-        ]
+            Item::Title(self.limit_text(slot).unwrap_or_else(|| "Works in every pattern".into())),
+            act(if is_limited { "check" } else { "minus" }, format!("Only while {} plays", pattern.name), Message::LimitSlot(id, pattern.id)),
+        ];
+        items.extend((!slot.only_in.is_empty()).then(|| act("refresh", "In every pattern", Message::FreeSlot(id))));
+        items
     }
 
     fn clip_items(&self, id: ClipId) -> Vec<Item> {
@@ -539,6 +548,8 @@ impl App {
         if let ClipSource::Pattern(pattern) = clip.source {
             items.push(act("steps", "Make a separate pattern", song(SongAct::MakeUnique(id))));
             items.push(act("pencil", "Rename the pattern", Message::Rename(Naming::Pattern(pattern))));
+            let at = self.popup.as_ref().map_or(Point::ORIGIN, |p| p.1);
+            items.push(act("knob", "Add an effect for this pattern", Message::OpenPopup(Popup::AddPatternEffect(pattern), at)));
         }
         match clip.source {
             ClipSource::Automation(id) => items.push(act("wave", "Draw with a formula", Message::Formula(id))),
@@ -641,6 +652,7 @@ impl App {
         let pattern = self.current_pattern();
         let id = pattern.id;
         let what = Naming::Pattern(id);
+        let at = self.popup.as_ref().map_or(Point::ORIGIN, |p| p.1);
         vec![
             Item::Title(pattern.name.clone()),
             act("pencil", "Rename", Message::Rename(what.clone())),
@@ -650,6 +662,7 @@ impl App {
             act("copy", "Copy the pattern", Message::ClonePattern(id)),
             act_if("steps", "Split by channel", pattern.notes.len() > 1, Message::SplitPattern(id)),
             act("piano", "Transpose", Message::Rename(Naming::Transpose(id))),
+            act("knob", "Add an effect for this pattern", Message::OpenPopup(Popup::AddPatternEffect(id), at)),
             act_if("piano", "Write what was just played into a new pattern", !self.played.is_empty(), Message::WritePlayed),
             Item::Gap,
             act("song", "Select it in the song", Message::SelectPattern(id)),
@@ -729,6 +742,8 @@ impl App {
             Popup::ReplaceInstrument(id) => self.device_list(true, |choice| Message::Instrument(Some(*id), choice)),
             Popup::AddPart(plays) => self.device_list(*plays, |choice| Message::Patch(PatchAct::Add(choice, *plays))),
             Popup::AddEffect(track) => self.device_list(false, |choice| Message::Effect(*track, choice)),
+            Popup::AddChannelEffect(id) => self.device_list(false, |choice| Message::ChannelEffect(*id, choice)),
+            Popup::AddPatternEffect(id) => self.device_list(false, |choice| Message::PatternEffect(*id, choice)),
             other => {
                 let items = match other {
                     Popup::File => self.file_items(at),

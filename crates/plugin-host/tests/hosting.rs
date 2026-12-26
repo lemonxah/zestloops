@@ -126,7 +126,7 @@ impl Studio {
 #[test]
 fn a_plugin_effect_changes_the_sound_and_survives_saving() {
     let mut studio = Studio::new();
-    studio.controller.send(zeststepper_engine::engine::Message::Play { count_in: false });
+    studio.controller.send(zeststepper_engine::engine::Message::Play(zeststepper_engine::Start::Now));
     let normal = studio.play(1.0);
     assert!(normal > 0.05, "peak {normal}");
     studio.set("Gain", 0.0);
@@ -236,7 +236,7 @@ fn an_export_waits_for_the_plugin() {
 #[test]
 fn a_crashing_plugin_does_not_stop_the_sound() {
     let mut studio = Studio::new();
-    studio.controller.send(zeststepper_engine::engine::Message::Play { count_in: false });
+    studio.controller.send(zeststepper_engine::engine::Message::Play(zeststepper_engine::Start::Now));
     assert!(studio.play(0.5) > 0.05);
     studio.set("Crash", 1.0);
     studio.wait_until(|s| !s.problems.is_empty());
@@ -255,7 +255,7 @@ fn a_crashing_plugin_does_not_stop_the_sound() {
 #[test]
 fn a_chosen_preset_starts_the_plugin_with_its_values_and_can_be_undone() {
     let mut studio = Studio::new();
-    studio.controller.send(zeststepper_engine::engine::Message::Play { count_in: false });
+    studio.controller.send(zeststepper_engine::engine::Message::Play(zeststepper_engine::Start::Now));
     let normal = studio.play(1.0);
     let before = studio.project.clone();
     let owner = studio.owner();

@@ -5,7 +5,7 @@ use iced::Task;
 use zeststepper_audio::wav::{Depth, WavFile};
 use zeststepper_engine::render::{Settings, render};
 use zeststepper_engine::{PlayMode, SampleBank};
-use zeststepper_model::{ClipId, ClipSource, ParamOwner, Project, SlotId, TrackId};
+use zeststepper_model::{ClipId, ClipSource, EffectSlot, ParamOwner, Project, SlotId, TrackId};
 
 use crate::app::App;
 use crate::edit::{free_lane, sample_ticks};
@@ -18,7 +18,8 @@ pub fn alone(project: &Project, id: ClipId) -> Option<Project> {
     let mut alone = project.clone();
     let mut clip = *project.clips.iter().find(|c| c.id == id)?;
     clip.mute = false;
-    let master_slots: Vec<SlotId> = project.master().slots.iter().map(|s| s.id).collect();
+    let is_its = |s: &EffectSlot| matches!(clip.source, ClipSource::Pattern(p) if s.only_in.contains(&p));
+    let master_slots: Vec<SlotId> = project.master().slots.iter().filter(|s| !is_its(s)).map(|s| s.id).collect();
     let on_master = |owner: ParamOwner| match owner {
         ParamOwner::Track(track) => track == project.master().id,
         ParamOwner::Slot(slot) => master_slots.contains(&slot),
@@ -38,7 +39,7 @@ pub fn alone(project: &Project, id: ClipId) -> Option<Project> {
     alone.loop_region = None;
     let master = alone.tracks.first_mut()?;
     (master.volume, master.pan, master.width, master.mute, master.invert) = (1.0, 0.0, 1.0, false, false);
-    master.slots.clear();
+    master.slots.retain(is_its);
     alone.channels.iter_mut().for_each(|c| c.solo = false);
     alone.tracks.iter_mut().for_each(|t| t.solo = false);
     Some(alone)

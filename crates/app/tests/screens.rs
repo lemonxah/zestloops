@@ -11,6 +11,7 @@ use zeststepper::drag::{DragAct, Load};
 use zeststepper::message::{BrowserAct, DeviceChoice, Dock, LaunchAct, Message, MotionAct, Naming, NotesAct, Popup, PresetChoice, SongAct};
 use zeststepper::pads::PadAct;
 use zeststepper::params;
+use zeststepper::record::Begins;
 use zeststepper_engine::PluginOwner;
 use zeststepper_engine::live::Taken;
 use zeststepper_model::note_tools::{NoteTool, Scale};
@@ -737,7 +738,7 @@ fn recording_can_replace_the_old_notes() {
     for replaces in [false, true] {
         let mut app = app();
         demo(&mut app);
-        (app.settings.count_in, app.settings.replaces) = (false, replaces);
+        (app.settings.begins, app.settings.replaces) = (Begins::Now, replaces);
         let _ = app.update(Message::SongMode(false));
         let _ = app.update(Message::Stop);
         let channel = app.project().channels[4].id;
@@ -902,4 +903,99 @@ fn patterns_are_named_and_the_rack_tells_song_from_channel() {
         let messages: Vec<_> = ui.into_messages().collect();
         assert!(matches!(messages[..], [Message::PatternMenu(id, _)] if id == second || at == row), "{messages:?}");
     }
+}
+
+#[test]
+fn effects_are_reached_from_the_channel_and_the_pattern() {
+    let mut app = app();
+    demo(&mut app);
+    let (kick, synth) = (app.project().channels[0].id, app.project().channels[4].id);
+    let (master, first) = (app.project().master().id, app.pattern);
+    let _ = app.update(Message::RouteChannel(kick, master));
+    let _ = app.update(Message::ChannelEffect(kick, DeviceChoice::BuiltIn("flanger")));
+    let own = app.project().channel(kick).unwrap().track;
+    let slot = app.project().track(own).unwrap().slots[0].id;
+    assert!(own != master && app.slot == Some(slot) && app.dock == Dock::Device && app.channel == Some(kick));
+    let _ = app.update(Message::LimitSlot(slot, first));
+    let _ = app.update(Message::PatternEffect(first, DeviceChoice::BuiltIn("reverb")));
+    let whole = app.project().master().slots.last().unwrap().clone();
+    assert_eq!((whole.only_in, app.project().effects_only_in(first).count()), (vec![first], 2));
+    let _ = app.update(Message::OpenSlot(slot));
+    shoot(&app, "31-effect-of-a-channel");
+    let _ = app.update(Message::Dock(Dock::Rack));
+    shoot(&app, "32-effects-in-the-rack");
+    let on_kick = middle_of(&app, "Flanger");
+    let mut ui = Simulator::with_size(iced::Settings::default(), app.size, app.view());
+    ui.point_at(on_kick);
+    ui.simulate(iced_test::simulator::click());
+    let sent: Vec<Message> = ui.into_messages().collect();
+    assert!(matches!(sent.as_slice(), [Message::OpenSlot(id)] if *id == slot), "{sent:?}");
+    let _ = app.update(Message::Browser(BrowserAct::AddEffect(DeviceChoice::BuiltIn("delay"))));
+    assert_eq!(app.project().track(own).unwrap().slots.len(), 2);
+    let _ = app.update(Message::OpenPopup(Popup::Slot(slot), Point::new(500.0, 500.0)));
+    shoot(&app, "33-effect-menu");
+    let _ = app.update(Message::ClosePopup);
+    let _ = app.update(Message::Channel(synth));
+    let _ = app.update(Message::Dock(Dock::Notes));
+    shoot(&app, "34-effects-beside-the-notes");
+    assert!(app.effects_beside_notes());
+    let _ = app.update(Message::Notes(NotesAct::Effects));
+    assert!(!app.effects_beside_notes());
+    let _ = app.update(Message::FreeSlot(slot));
+    assert!(app.project().slot(slot).unwrap().only_in.is_empty());
+}
+
+#[test]
+fn a_selected_clip_at_the_start_has_its_whole_outline() {
+    let mut app = app();
+    demo(&mut app);
+    let clip = app.project().clips[0].id;
+    let _ = app.update(Message::Song(SongAct::Select(vec![clip])));
+    app.song.scale *= 2.0;
+    shoot(&app, "35-selected-clip");
+    let _ = app.update(Message::Song(SongAct::ScrollTo(3840.0 * 3.0)));
+    let _ = app.update(Message::PatternSteps(128));
+    let _ = app.update(Message::Dock(Dock::Rack));
+    let _ = app.update(Message::RackScroll(700.0));
+    shoot(&app, "36-scrolled-sideways");
+}
+
+#[test]
+fn the_rack_is_scrolled_with_the_wheel_and_its_bar() {
+    let mut app = app();
+    let _ = app.update(Message::PatternSteps(128));
+    let _ = app.update(Message::Dock(Dock::Rack));
+    let hat = middle_of(&app, "Hat");
+    let act = |app: &mut App, at: Point, events: Vec<iced::Event>| {
+        let mut ui = Simulator::with_size(iced::Settings::default(), app.size, app.view());
+        ui.point_at(at);
+        ui.simulate(events);
+        let sent: Vec<Message> = ui.into_messages().collect();
+        sent.into_iter().for_each(|m| _ = app.update(m));
+    };
+    let wheel = |x: f32| iced::Event::Mouse(mouse::Event::WheelScrolled { delta: mouse::ScrollDelta::Lines { x, y: 0.0 } });
+    let on_steps = Point::new(hat.x + 400.0, hat.y);
+    act(&mut app, on_steps, vec![wheel(-4.0)]);
+    assert_eq!(app.rack_from, 240.0);
+    let pattern = app.pattern;
+    let channel = app.project().channels[3].id;
+    act(&mut app, on_steps, iced_test::simulator::click().collect());
+    let shifted = app.project().pattern(pattern).unwrap().notes_of(channel)[0].step_index();
+    let _ = app.update(Message::RackScroll(0.0));
+    act(&mut app, on_steps, iced_test::simulator::click().collect());
+    let notes = app.project().pattern(pattern).unwrap().notes_of(channel).to_vec();
+    assert_eq!((notes.len(), notes[0].step_index() + 10), (2, shifted));
+}
+
+#[test]
+fn an_effect_is_dropped_on_a_channel() {
+    let mut app = app();
+    let _ = app.update(Message::Dock(Dock::Rack));
+    let _ = app.update(Message::Browser(BrowserAct::Tab(Tab::Effects)));
+    let _ = app.update(Message::Browser(BrowserAct::Search("flang".into())));
+    let snare = app.project().channels[1].clone();
+    let on_snare = middle_of(&app, &snare.name);
+    drag(&mut app, "Flanger", on_snare);
+    let track = app.project().channel(snare.id).unwrap().track;
+    assert_eq!((app.project().track(track).unwrap().slots.len(), app.channel), (1, Some(snare.id)));
 }

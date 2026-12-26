@@ -25,6 +25,7 @@ impl Hand {
         let _ = app.update(Message::Channel(channel));
         let _ = app.update(Message::Dock(Dock::Notes));
         let _ = app.update(Message::Song(SongAct::Snap(Snap::Beat)));
+        app.notes.top = 70.0;
         Self { app, size: Size::new(1200.0, 420.0), at: Point::ORIGIN, roll: RollState::default(), lanes: LanesState::default(), on_song }
     }
 

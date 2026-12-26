@@ -13,7 +13,7 @@ pub mod shared;
 
 pub use bank::{SampleBank, StretchKey};
 pub use controller::{Controller, Heard};
-pub use engine::{Engine, MidiIn};
+pub use engine::{Engine, MidiIn, Start};
 pub use plugins::{PluginOwner, PluginStatus, Plugins};
 pub use score::PlayMode;
 pub use shared::{Meter, Shared};

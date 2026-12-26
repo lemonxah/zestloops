@@ -220,7 +220,11 @@ impl App {
             }
             Message::Record => {
                 self.record = !self.record;
-                self.controller.send(Command::Record(self.record));
+                if !self.record && self.is_waiting() {
+                    return self.stop();
+                }
+                self.follow_recording();
+                self.send_recording();
             }
             Message::RecordAudio => {
                 self.record_audio = !self.record_audio;
@@ -499,14 +503,14 @@ impl App {
                 }
             }
             Message::Effect(track, choice) => self.add_effect(track, &choice),
-            Message::OpenSlot(id) => {
-                if let Some(track) = self.project().tracks.iter().find(|t| t.slots.iter().any(|s| s.id == id)) {
-                    self.track = track.id;
-                }
-                self.slot = Some(id);
-                self.sound_clip = None;
-                self.show_page(Dock::Device);
+            Message::ChannelEffect(channel, choice) => self.add_channel_effect(channel, &choice),
+            Message::PatternEffect(pattern, choice) => self.add_pattern_effect(pattern, &choice),
+            Message::OpenSlot(id) => self.open_slot(id),
+            Message::LimitSlot(id, pattern) => self.edit("Limit effect", |p| p.limit_effect(id, pattern)),
+            Message::FreeSlot(id) => {
+                self.edit("Limit effect", |p| p.slot_mut(id).map(|s| s.only_in.clear()));
             }
+            Message::RackScroll(from) => self.rack_from = from,
             Message::ToggleSlot(id) => {
                 self.edit("Switch effect", |p| p.slot_mut(id).map(|s| s.enabled = !s.enabled));
             }
@@ -613,26 +617,19 @@ impl App {
             self.set_song_mode(true);
             self.start_audio_takes();
         }
-        self.take.clear();
-        self.fresh.clear();
-        self.passed = None;
         self.play_from = self.tick();
         self.controller.send(Command::Metronome(self.settings.metronome));
-        self.controller.send(Command::Record(self.record));
-        self.controller.send(Command::PlayOn(self.plays_on()));
+        self.send_recording();
         self.share_cores();
-        self.controller.send(Command::Play { count_in: self.record && self.settings.count_in });
+        self.controller.send(Command::Play(self.starts()));
         self.controller.shared.playing.store(true, std::sync::atomic::Ordering::Relaxed);
+        self.follow_recording();
         Task::none()
     }
 
     fn share_cores(&mut self) {
         let load = if self.settings.one_core { f32::INFINITY } else { WORTH_SHARING };
         self.controller.send(Command::ShareAbove(load));
-    }
-
-    pub fn plays_on(&self) -> bool {
-        !self.audio_takes.is_empty() && (self.settings.punches || self.project().loop_region.is_none())
     }
 
     fn after_undo(&mut self) -> Task<Message> {
@@ -643,6 +640,7 @@ impl App {
     }
 
     pub fn stop(&mut self) -> Task<Message> {
+        self.finish_recording();
         self.finish_motions();
         self.controller.send(Command::Stop);
         self.finish_launches();
@@ -685,7 +683,9 @@ impl App {
                 self.settings.leads_zestbay = on;
                 self.send_tempo();
             }
-            SettingsAct::CountIn(on) => self.settings.count_in = on,
+            SettingsAct::Begins(begins) => self.settings.begins = begins,
+            SettingsAct::AtEnd(end) => self.settings.at_end = end,
+            SettingsAct::LinesUp(on) => self.settings.lines_up = on,
             SettingsAct::Replaces(on) => self.settings.replaces = on,
             SettingsAct::Punches(on) => self.settings.punches = on,
             SettingsAct::Cores(on) => {
@@ -781,7 +781,7 @@ impl App {
                 self.settings_changed();
             }
             BrowserAct::AddInstrument(choice) => self.set_instrument(None, &choice),
-            BrowserAct::AddEffect(choice) => self.add_effect(self.track, &choice),
+            BrowserAct::AddEffect(choice) => self.add_listed_effect(&choice),
             BrowserAct::AddFolder => {
                 return Task::perform(pick_folder("Add a sample folder"), |f| Message::FolderPicked(f, false));
             }
@@ -807,10 +807,14 @@ impl App {
         self.follow_launches();
         let mut from_midi: Vec<_> = from_midi.into_iter().map(|message| self.update(message)).collect();
         from_midi.extend(self.follow_surface());
+        self.follow_recording();
+        self.watch_keyboards();
         if !heard.notes.is_empty() {
             self.record_live(heard.notes);
         }
-        self.replace_passed(self.record && !self.record_audio && self.is_playing());
+        self.wind_tape();
+        self.show_recorded();
+        self.replace_passed();
         self.finish_still_motions();
         self.read_meters();
         self.listen_to_sound();

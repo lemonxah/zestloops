@@ -41,8 +41,8 @@ No ZestKeys code is copied or linked. Packages list both programs as optional de
 | `zeststepper-audio` | Audio and MIDI ports, transport, audio files | engine |
 | `zeststepper-link` | ZestBay's control socket, plugin folders and presets. Finding the plugin process | `zestbay-ctl`, `zest-host-ipc` |
 | `zeststepper-plugin-host` | The program that runs one plugin or scans for plugins. MIT licence | `zest-host` |
-| `zest-host` | Plugin scanning, hosting, plugin windows. Lives in the ZestBay repository | nothing from ZestBay |
-| `zest-host-ipc` | Shared memory and messages between a program and its plugin processes. Lives in the ZestBay repository | nothing from ZestBay |
+| `zest-host` | Plugin scanning, hosting, plugin windows. Lives in the `zest-host` repository | nothing from ZestBay |
+| `zest-host-ipc` | Shared memory and messages between a program and its plugin processes. Lives in the `zest-host` repository | nothing from ZestBay |
 | `zeststepper` | iced interface | all of the above |
 
 ### Threads and processes
@@ -75,11 +75,11 @@ The `jack` crate wraps transport start, stop and locate, but not the timebase ca
 
 ## Shared plugin host
 
-ZestBay hosts CLAP, VST3, VST2, LV2 and LADSPA, with scanning, crash protection and plugin windows. That code has been moved out of `zestbay-core` into two crates that both programs use.
+ZestBay hosts CLAP, VST3, VST2, LV2 and LADSPA, with scanning, crash protection and plugin windows. That code has been moved out of `zestbay-core` into a repository of its own, `zest-host`, that both programs use.
 
 ### Extraction
 
-The crates are `crates/zest-host` and `crates/zest-host-ipc` in the ZestBay workspace. ZestBay uses them by path. ZestStepper uses them by path from a ZestBay checkout beside its own, and will use a git revision once they are published.
+The repository has the crates `zest-host`, `zest-host-ipc` and `zestbay-ui-toolkit`. ZestBay and ZestStepper each name the git revision they use in their `Cargo.toml`. `zestbay-ctl` is still used by path from a ZestBay checkout beside this one.
 
 | In `zest-host` | In ZestBay |
 | --- | --- |
@@ -87,7 +87,7 @@ The crates are `crates/zest-host` and `crates/zest-host-ipc` in the ZestBay work
 | `plugin/types`, `scan`, `sandbox`, `paths` | `plugin/filter`, `plugin/manager` |
 | `BlockTime` and `Meter` from `tempo` | Tempo settings and graph following |
 | MIDI event types | MIDI mapping, conversion to PipeWire sequences |
-| `ui-toolkit`, `ui-bridge` | |
+| `ui-toolkit`, the messages of `ui-bridge` | The program `zestbay-ui-bridge` |
 
 ZestBay's behaviour and saved sessions must not change. Its existing tests have to pass before and after each step.
 
@@ -146,13 +146,13 @@ A project that uses ZestKeys still opens without it: the channel becomes a place
 
 | Area | Done | Not done |
 | --- | --- | --- |
-| Rack | Steps, up to 512 per pattern, with a repeat length per channel. Volume, pan, mute, solo and mixer track per channel. Swing for the project and per channel. Patterns are named, coloured, copied, inserted, moved, split by channel and transposed. Graph for velocity, pan, fine pitch and chance. Fill, shift, clear, random and Euclidean fills. Copy, move, colour and group channels. Cut groups. Channels that play other channels too. Arpeggiator, note echo, key range and transposition per channel | |
+| Rack | Steps, up to 2048 per pattern, with a repeat length per channel. Volume, pan, mute, solo and mixer track per channel. Swing for the project and per channel. Patterns are named, coloured, copied, inserted, moved, split by channel and transposed. Graph for velocity, pan, fine pitch and chance. Fill, shift, clear, random and Euclidean fills. Copy, move, colour and group channels. Cut groups. Channels that play other channels too. Arpeggiator, note echo, key range and transposition per channel. The effects of the channel and of the pattern in a row above | |
 | Notes | Draw, select, cut, erase, copy, paste, duplicate, zoom, audition. Snap from a quarter step to a bar, with triplets. Snapping to the edges of other notes. Velocity, pan, fine pitch, chance, release, cutoff, resonance, mute and two free controls per note. The free controls can move any parameter. Slide notes. Notes of other channels behind, which can be edited in place. Scales, chords, chord progressions, chord names, key names. Quantise, humanise, legato, chop, join, strum, arpeggio, reverse, mirror, move into the scale. Scripts | |
 | Song | Pattern, audio and automation clips on any song track. Snapping to steps, beats, bars, or the edges of clips and markers. Draw, move, trim both ends, slip the contents, split, mute, duplicate, make unique. Fade handles. Markers. Loop range. Time signature changes. Several arrangements. Track groups, locks and folding. Takes. Starting clips by hand or from MIDI pads | |
 | Audio | Pitch, speed, length in beats, reverse, fades, crossfades, level, stretching without changing pitch. Tempo detection. Rendering of clips. Editor for cutting, fading, levels, pitch by hand, and a split into drums and the rest. A split into drums, bass, vocals and the rest with the program `demucs` | An own split into four parts |
 | Automation | Linear, hold and bent segments, in the song and inside patterns. Tempo, swing, mixer, sends, device and plugin parameters. Knobs follow while the song plays. Recording of knob movements. Modulators with wave shapes, the level of a track or a value of the last note. Links to MIDI controllers, for a project or for all. Formulas. Scripts for controllers | |
-| Mixer | 500 tracks and a master. 25 slots per track with order, bypass and mix. Sends before and after the fader. Sidechains for built-in effects and plugins. Latency compensation. Width, polarity. Peak meters, loudness. Freezing. Presets for tracks. Ports per track. Patches inside a slot. External inserts. Tracks in parallel on several cores. Several outputs per plugin | |
-| Recording | Notes from MIDI keyboards and the typing keyboard, on top of the old ones or in their place. Writing down what was played before. One stereo sound input, or several at once on their own tracks, with latency correction, takes over a loop and punch-in. Count-in | |
+| Mixer | 500 tracks and a master. 25 slots per track with order, bypass and mix. Effects that work only while chosen patterns play. Sends before and after the fader. Sidechains for built-in effects and plugins. Latency compensation. Width, polarity. Peak meters, loudness. Freezing. Presets for tracks. Ports per track. Patches inside a slot. External inserts. Tracks in parallel on several cores. Several outputs per plugin | |
+| Recording | Notes from MIDI keyboards and the typing keyboard, on top of the old ones or in their place. Start with the first note. Patterns that grow while recording. The sustain pedal lengthens notes. In Song mode, a new clip where the pattern has none. Writing down what was played before. One stereo sound input, or several at once on their own tracks, with latency correction, takes over a loop and punch-in. Count-in | |
 | Instruments | Sampler, slicer, drum synth, subtractive, FM, wavetable, additive, plucked string and granular synths, SoundFont and SFZ players, drum pads with velocity layers and choke groups, patches, MIDI output | |
 | Effects | Equaliser, filter, compressor, limiter, gate, multiband compressor, transient shaper, delay, multi-tap delay, reverb, convolution reverb, chorus, flanger, phaser, tremolo, step gate, stutter with tape stop, pitch shifter, frequency shifter, pitch correction, vocoder, amplifier, distortion, bit crusher, stereo, gain | |
 | Browser | Folders, search, preview, preview of loops at the tempo of the song, favourites. Samples, SoundFonts, instruments, effects, plugins and patterns. Dragging to the song, rack, mixer, devices and pads. Files dropped on the window. Tags. Dragging from one window to another | |
@@ -165,7 +165,7 @@ Acoustic instruments are left to ZestKeys, SoundFonts, SFZ files and other plugi
 
 | Order | Work |
 | --- | --- |
-| 1 | Publish the two host crates in ZestBay and depend on a revision instead of a path |
+| 1 | Make the `zest-host` repository public, release the ZestBay version that uses it, and depend on a revision of `zestbay-ctl` instead of a path |
 | 2 | Judge time-stretch, pitch correction and the drum split by listening. They have only been measured |
 | 3 | Try the supplied controller scripts with the controllers they are for. They follow the makers' manuals and were tested with a stand-in |
 | 4 | In ZestKeys: provide the preset names through CLAP preset discovery |
@@ -217,7 +217,8 @@ Acoustic instruments are left to ZestKeys, SoundFonts, SFZ files and other plugi
 | --- | --- |
 | All crates in this repository except the next one | GPL-3.0-only |
 | `zeststepper-plugin-host` | MIT |
-| `zest-host`, `zest-host-ipc`, `zestbay-ctl` and a later `zest-ui`, in the ZestBay repository | MIT |
+| `zest-host` and `zest-host-ipc`, in the `zest-host` repository | MIT |
+| `zestbay-ctl` and a later `zest-ui`, in the ZestBay repository | MIT |
 | ZestKeys, a separate program | MIT |
 | Supplied presets | GPL-3.0-only, as part of the program. No samples are supplied |
 
@@ -232,7 +233,7 @@ Acoustic instruments are left to ZestKeys, SoundFonts, SFZ files and other plugi
 
 | Risk | Response |
 | --- | --- |
-| The host crates change ZestBay | They are on ZestBay's `dev` branch. ZestBay is released before ZestStepper depends on them |
+| A change to the host crates breaks ZestBay or ZestStepper | Each program names the revision it uses and moves to a newer one after its own tests pass |
 | One process per plugin costs too much in large projects | Measured: ZestKeys Piano, Bass and Strings with the built-in drums use 8 to 11% of the time available at 128 frames and 48 kHz. Tracks run in parallel in heavy projects. Another fallback is several plugins per process |
 | Plugin windows need X11 | Same approach as ZestBay: X11 windows through XWayland |
 | Time-stretch quality on vocals and full mixes | Not judged by listening yet |

@@ -12,7 +12,7 @@ use zeststepper_model::{
 
 use crate::bank::SampleBank;
 use crate::controller::Controller;
-use crate::engine::{Engine, Message, MidiIn};
+use crate::engine::{Engine, Message, MidiIn, Start};
 use crate::graph::ParamRef;
 use crate::render::{Settings, render};
 use crate::score::PlayMode;
@@ -97,7 +97,7 @@ impl Bench {
     fn start(&self, mode: PlayMode) -> Running {
         let (mut controller, engine) = Controller::new(RATE, None, Arc::new(|| {}), false);
         controller.sync(&Arc::new(self.project.clone()), mode, &self.samples);
-        controller.send(Message::Play { count_in: false });
+        controller.send(Message::Play(Start::Now));
         Running { controller, engine }
     }
 
@@ -469,12 +469,99 @@ fn midi_is_played_and_reported_with_its_place_in_the_song() {
 }
 
 #[test]
+fn the_pedal_holds_notes_until_it_is_lifted() {
+    let mut bench = Bench::new();
+    let click = bench.click("click");
+    let mut running = bench.start(bench.pattern());
+    running.controller.set_live_channel(Some(click));
+    running.controller.send(Message::Record(true));
+    let (mut left, mut right) = (vec![0.0; 1000], vec![0.0; 1000]);
+    let mut play = |messages: &[(u32, [u8; 3])]| {
+        let midi: Vec<_> = messages.iter().map(|m| MidiIn { offset: m.0, data: m.1 }).collect();
+        running.engine.process(&mut left, &mut right, &midi);
+        let notes = running.controller.poll().notes;
+        notes.iter().map(|(_, n)| (n.key, n.on, (n.tick * 25.0).round() as u32)).collect::<Vec<_>>()
+    };
+    let (down, up) = ([0xb0, 64, 127], [0xb0, 64, 0]);
+    assert_eq!(play(&[(0, down), (100, [0x90, 60, 90]), (200, [0x80, 60, 0]), (300, [0x90, 64, 90])]), [(60, true, 100), (64, true, 300)]);
+    assert_eq!(play(&[(100, [0x90, 60, 90]), (200, [0x90, 60, 0])]), [(60, false, 1100), (60, true, 1100)]);
+    assert_eq!(play(&[(500, up)]), [(60, false, 2500)]);
+    assert_eq!(play(&[(0, [0x80, 64, 0]), (10, [0xfe, 0, 0])]), [(64, false, 3000)]);
+    assert_eq!(running.controller.shared.midi.load(std::sync::atomic::Ordering::Relaxed), 8);
+}
+
+#[test]
+fn pressed_keys_are_known_and_end_with_their_channel() {
+    let mut bench = Bench::new();
+    let channels = [bench.click("a"), bench.click("b")];
+    let mut running = bench.start(bench.pattern());
+    running.controller.set_live_channel(Some(channels[0]));
+    let play = |running: &mut Running, data: &[[u8; 3]]| {
+        let (mut left, mut right) = (vec![0.0; 100], vec![0.0; 100]);
+        let midi: Vec<_> = data.iter().map(|d| MidiIn { offset: 0, data: *d }).collect();
+        running.engine.process(&mut left, &mut right, &midi);
+        running.controller.shared.pressed_keys()
+    };
+    assert_eq!(play(&mut running, &[[0x90, 60, 90], [0x90, 100, 90]]), 1 << 60 | 1 << 100);
+    assert_eq!(play(&mut running, &[[0xb0, 64, 127], [0x80, 60, 0]]), 1 << 100);
+    running.controller.poll();
+    running.controller.set_live_channel(Some(channels[1]));
+    assert_eq!(play(&mut running, &[]), 0);
+    let ended: Vec<_> = running.controller.poll().notes.iter().map(|(id, n)| (*id, n.key, n.on)).collect();
+    assert_eq!(ended.len(), 2);
+    assert!(ended.iter().all(|e| e.0 == channels[0] && !e.2), "{ended:?}");
+}
+
+#[test]
+fn playing_can_wait_for_the_first_note() {
+    let mut bench = Bench::new();
+    let click = bench.click("click");
+    bench.steps(click, &[0]);
+    let mut running = bench.start(bench.pattern());
+    running.controller.set_live_channel(Some(click));
+    running.controller.send(Message::Record(true));
+    running.controller.send(Message::Play(Start::FirstNote));
+    let (left, _) = running.run(5000, 512);
+    let is_waiting = |running: &Running| running.controller.shared.waiting.load(std::sync::atomic::Ordering::Relaxed);
+    assert!(hits(&left).is_empty() && is_waiting(&running) && running.controller.shared.is_playing());
+    assert_eq!(running.engine.tick(), 0.0);
+    let (mut left, mut right) = (vec![0.0; 1000], vec![0.0; 1000]);
+    running.engine.process(&mut left, &mut right, &[MidiIn { offset: 700, data: [0x90, 60, 127] }]);
+    assert_eq!(hits(&left), [700]);
+    assert!(!is_waiting(&running) && (running.engine.tick() - 300.0 / 25.0).abs() < 1e-6);
+    let live = running.controller.poll().notes;
+    assert!(live[0].1.recording && live[0].1.tick == 0.0, "{live:?}");
+}
+
+#[test]
+fn a_first_note_that_comes_early_is_recorded() {
+    let mut bench = Bench::new();
+    let click = bench.click("click");
+    let mut running = bench.start(bench.pattern());
+    running.controller.set_live_channel(Some(click));
+    running.controller.send(Message::Record(true));
+    running.controller.send(Message::Play(Start::AfterOneBar));
+    let bar = 16 * STEP;
+    let mut recorded = Vec::new();
+    let mut frame = 0;
+    while frame < bar {
+        let (mut left, mut right) = (vec![0.0; 1000], vec![0.0; 1000]);
+        let press = |key: u8, at: usize| (frame..frame + 1000).contains(&at).then(|| MidiIn { offset: (at - frame) as u32, data: [0x90, key, 100] });
+        let midi: Vec<_> = [press(50, bar / 2), press(60, bar - 1000)].into_iter().flatten().collect();
+        running.engine.process(&mut left, &mut right, &midi);
+        recorded.extend(running.controller.poll().notes.into_iter().map(|(_, n)| (n.key, n.recording, n.tick)));
+        frame += 1000;
+    }
+    assert_eq!(recorded, [(50, false, 0.0), (60, true, 0.0)]);
+}
+
+#[test]
 fn the_metronome_counts_in_before_the_first_step() {
     let mut bench = Bench::new();
     let click = bench.click("click");
     bench.steps(click, &[0]);
     let mut running = bench.start(bench.pattern());
-    running.controller.send(Message::Play { count_in: true });
+    running.controller.send(Message::Play(Start::AfterOneBar));
     let bar = 16 * STEP;
     let (left, _) = running.run(bar + 100, 512);
     for beat in 0..4 {
@@ -495,6 +582,9 @@ fn the_audio_callback_never_allocates() {
     for (i, kind) in zeststepper_dsp::DEVICES.iter().filter(|d| d.kind == zeststepper_dsp::DeviceType::Effect).enumerate() {
         bench.project.add_effect(tracks[i % tracks.len()], Device::built_in(kind.id)).unwrap();
     }
+    let limited: Vec<_> = bench.project.tracks.iter().flat_map(|t| &t.slots).map(|s| s.id).step_by(3).collect();
+    let pattern = bench.project.patterns[0].id;
+    limited.into_iter().for_each(|id| bench.project.limit_effect(id, pattern));
     let tone = bench.sample("tone", vec![0.5; 4800]);
     let font = bench.project.add_sample("tone.sf2".into());
     let file = include_bytes!("../../dsp/tests/tone.sf2");
@@ -548,6 +638,88 @@ fn the_audio_callback_never_allocates() {
     running.controller.set_live_channel(Some(channels[4]));
     running.controller.send(Message::Metronome(true));
     assert_eq!(watch(&mut running), 0);
+}
+
+fn two_patterns(bench: &mut Bench, channel: ChannelId) -> [zeststepper_model::PatternId; 2] {
+    let first = bench.project.patterns[0].id;
+    bench.steps(channel, &[0]);
+    let second = bench.project.clone_pattern(first).unwrap();
+    let lane = bench.project.lanes[0].id;
+    for (at, id) in [first, second, second, first].into_iter().enumerate() {
+        bench.project.add_clip(lane, at as u32 * TICKS_PER_STEP * 16, TICKS_PER_STEP * 16, ClipSource::Pattern(id));
+    }
+    [first, second]
+}
+
+fn device_with(kind: &str, values: &[(&str, f32)]) -> Device {
+    let mut device = Device::built_in(kind);
+    if let Device::BuiltIn { params, .. } = &mut device {
+        params.extend(values.iter().map(|(name, value)| (name.to_string(), *value)));
+    }
+    device
+}
+
+#[test]
+fn an_effect_works_only_while_its_patterns_play() {
+    let mut bench = Bench::new();
+    let click = bench.click("click");
+    let [first, second] = two_patterns(&mut bench, click);
+    let master = bench.project.master().id;
+    let quiet = bench.project.add_effect(master, device_with("gain", &[("gain", -12.0)])).unwrap();
+    bench.project.limit_effect(quiet, second);
+    let levels = |out: &[f32]| [0, 16, 32, 48].map(|step| peak(&out[step * STEP..step * STEP + 100]));
+    let near = |a: [f32; 4], b: [f32; 4]| a.iter().zip(b).all(|(a, b)| (a - b).abs() < 0.05);
+    let low = 10f32.powf(-12.0 / 20.0);
+    let mut running = bench.start(PlayMode::Song);
+    let heard = levels(&running.run(64 * STEP, 441).0);
+    assert!(near(heard, [1.0, low, low, 1.0]), "{heard:?}");
+    let exported = levels(&bench.render(PlayMode::Song));
+    assert!(near(exported, [1.0, low, low, 1.0]), "{exported:?}");
+    for (id, level) in [(first, 1.0), (second, low)] {
+        let mut running = bench.start(PlayMode::Pattern(id));
+        running.run(16 * STEP, 512);
+        let heard = levels(&running.run(64 * STEP, 512).0);
+        assert!(near(heard, [level; 4]), "{heard:?}");
+    }
+    bench.project.limit_effect(quiet, second);
+    running.controller.sync(&Arc::new(bench.project.clone()), PlayMode::Song, &bench.samples);
+    running.controller.send(Message::Seek(0.0));
+    let heard = levels(&running.run(64 * STEP, 512).0);
+    assert!(near(heard, [low; 4]), "{heard:?}");
+}
+
+#[test]
+fn echoes_ring_out_after_the_pattern_of_an_effect() {
+    let mut bench = Bench::new();
+    let click = bench.click("click");
+    let [first, _] = two_patterns(&mut bench, click);
+    let pattern = bench.project.pattern_mut(first).unwrap();
+    pattern.notes.get_mut(&click).unwrap()[0].start = TICKS_PER_STEP * 15;
+    let master = bench.project.master().id;
+    let slot = bench.project.add_effect(master, Device::built_in("reverb")).unwrap();
+    bench.project.limit_effect(slot, first);
+    let out = bench.start(PlayMode::Song).run(48 * STEP, 512).0;
+    let after = |step: usize| peak(&out[step * STEP + 200..(step + 1) * STEP]);
+    assert!(peak(&out[..15 * STEP]) < 1e-4 && after(15) > 1e-3 && after(16) > 1e-3);
+    assert!(after(32) < after(16) * 0.2, "{} {}", after(32), after(16));
+    assert!((out[32 * STEP] - 1.0).abs() < 0.05, "{}", out[32 * STEP]);
+}
+
+#[test]
+fn an_effect_that_needs_time_keeps_its_place_when_it_is_limited() {
+    let mut bench = Bench::new();
+    let click = bench.click("click");
+    let [_, second] = two_patterns(&mut bench, click);
+    let master = bench.project.master().id;
+    let own = bench.project.own_track(click).unwrap();
+    bench.project.add_effect(own, Device::built_in("limiter")).unwrap();
+    let limited = bench.project.add_effect(master, Device::built_in("limiter")).unwrap();
+    bench.project.limit_effect(limited, second);
+    let mut running = bench.start(PlayMode::Song);
+    let out = running.run(64 * STEP, 512).0;
+    let delay = running.engine.latency();
+    assert!(delay > 0);
+    assert_eq!(hits(&out), [0, 16, 32, 48].map(|step| step * STEP + delay));
 }
 
 #[test]
