@@ -12,6 +12,7 @@ use zestloops_model::{
     SampleId, SlotId, Source, Tick, TrackId, TrackSource, Wire,
 };
 
+use crate::automate::{Form, Goal};
 use crate::browser::Tab;
 use crate::patch_view::Pick;
 use crate::record::{AtEnd, Begins};
@@ -46,6 +47,7 @@ impl Dock {
 pub enum Tool {
     Draw,
     Select,
+    Hand,
     Cut,
     Slip,
     Launch,
@@ -170,6 +172,7 @@ pub enum NotesAct {
     Done,
     Audition(Option<u8>),
     Scroll { ticks: f64, keys: f32 },
+    Look { from: f64, top: f32 },
     ScrollTo(f64),
     Zoom { factor: f32, tick: f64 },
     Snap(Snap),
@@ -209,7 +212,9 @@ pub enum SongAct {
     Select(Vec<ClipId>),
     Pick(ClipId, Vec<ClipId>),
     Scroll { ticks: f64, lanes: f32 },
+    Look { from: f64, top: f32 },
     ScrollTo(f64),
+    ToPlayhead,
     Zoom { factor: f32, tick: f64 },
     Seek(f64),
     Loop(Option<(Tick, Tick)>),
@@ -221,6 +226,7 @@ pub enum SongAct {
     Open(ClipId),
     Menu(ClipId, Point),
     LaneMenu(LaneId, Point),
+    AddMenu(LaneId, Tick, Point),
     MarkerMenu(Tick, Point),
     AddMarker,
     RemoveMarker(Tick),
@@ -293,6 +299,8 @@ pub enum Popup {
     AddEffect(TrackId),
     AddChannelEffect(ChannelId),
     AddPatternEffect(PatternId),
+    AddToSong(Option<(LaneId, Tick)>),
+    Automate(Goal),
     AddRoute(TrackId),
     NoteTools,
     NoteProperty(bool),
@@ -438,6 +446,10 @@ pub enum MotionAct {
     Points(AutomationId, Vec<zestloops_model::Point>),
     Done,
     AddMove(ParamTarget),
+    Put(Goal, ParamTarget),
+    Form(AutomationId, Form),
+    Low(AutomationId, f32),
+    High(AutomationId, f32),
     RemoveMove(AutomationId),
 }
 

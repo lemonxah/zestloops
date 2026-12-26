@@ -276,6 +276,62 @@ impl canvas::Program<Message> for Control {
     }
 }
 
+pub struct Dial {
+    pub unit: f32,
+    pub color: Color,
+    pub to: Box<dyn Fn(f32) -> Message>,
+    pub done: Message,
+}
+
+#[derive(Default)]
+pub struct DialState {
+    from: Option<(f32, f32)>,
+    fine: bool,
+}
+
+impl canvas::Program<Message> for Dial {
+    type State = DialState;
+
+    fn update(&self, state: &mut DialState, event: &Event, bounds: Rectangle, cursor: mouse::Cursor) -> Option<canvas::Action<Message>> {
+        let send = |unit: f32| canvas::Action::publish((self.to)(unit.clamp(0.0, 1.0))).and_capture();
+        match event {
+            Event::Keyboard(keyboard::Event::ModifiersChanged(modifiers)) => {
+                state.fine = modifiers.shift();
+                None
+            }
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) if cursor.is_over(bounds) => {
+                state.from = Some((cursor.position()?.y, self.unit));
+                Some(canvas::Action::capture())
+            }
+            Event::Mouse(mouse::Event::CursorMoved { position }) => {
+                let (y, unit) = state.from?;
+                Some(send(unit + (y - position.y) / if state.fine { 1600.0 } else { 160.0 }))
+            }
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) if state.from.take().is_some() => {
+                Some(canvas::Action::publish(self.done.clone()).and_capture())
+            }
+            Event::Mouse(mouse::Event::WheelScrolled { delta }) if cursor.is_over(bounds) => {
+                Some(send(self.unit + scroll_lines(delta).1 * if state.fine { 0.004 } else { 0.02 }))
+            }
+            _ => None,
+        }
+    }
+
+    fn draw(&self, state: &DialState, renderer: &Renderer, _: &Theme, bounds: Rectangle, cursor: mouse::Cursor) -> Vec<Geometry> {
+        let mut frame = Frame::new(renderer, bounds.size());
+        draw_knob(&mut frame, self.unit, false, self.color, state.from.is_some() || cursor.is_over(bounds));
+        vec![frame.into_geometry()]
+    }
+
+    fn mouse_interaction(&self, state: &DialState, bounds: Rectangle, cursor: mouse::Cursor) -> mouse::Interaction {
+        match (state.from.is_some(), cursor.is_over(bounds)) {
+            (true, _) => mouse::Interaction::Grabbing,
+            (_, true) => mouse::Interaction::ResizingVertically,
+            _ => mouse::Interaction::default(),
+        }
+    }
+}
+
 pub fn scroll_lines(delta: &mouse::ScrollDelta) -> (f32, f32) {
     match delta {
         mouse::ScrollDelta::Lines { x, y } => (*x, *y),

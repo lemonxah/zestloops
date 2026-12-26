@@ -111,7 +111,8 @@ impl App {
         let c = colors();
         let hint = self.hint.as_ref().and_then(|target| {
             let param = params::get(self.project(), &self.controller.plugins, target)?;
-            Some(format!("{}, {}: {}", params::owner_name(self.project(), target), param.name, param.text()))
+            let more = if params::can_automate(target) { ". Right-click the control to automate it" } else { "" };
+            Some(format!("{}, {}: {}{more}", params::owner_name(self.project(), target), param.name, param.text()))
         });
         let shared = &self.controller.shared;
         let sound = if self.info.connected {

@@ -23,7 +23,7 @@ ZestLoops is a pattern-based music production program for Linux, written in Rust
 | Song | Pattern, audio and automation clips, loop range, markers, time signature changes, several arrangements. Song tracks can be grouped, locked and folded. Clips can be started by hand or from MIDI pads |
 | Audio | Pitch, speed, length in beats, fades, crossfades and reverse per clip. Finding the tempo of a sound. Rendering a clip or a pattern to audio. An editor for sound files with pitch correction by hand and a split into drums and the rest. A split into drums, bass, vocals and the rest with `demucs` |
 | Mixer | Up to 500 tracks and a master, 25 effects per track, sends before or after the fader, sidechains, latency compensation, stereo width, polarity. Tracks can be frozen. Presets for whole tracks. Own input and output ports per track. External inserts with a measured round trip. Several outputs per plugin. Work is shared between processor cores in heavy projects |
-| Automation | Linear, hold and bent segments for tempo, swing, the mixer, sends and every device or plugin parameter, in the song or inside a pattern. Knob movements can be recorded. Curves can be drawn with a formula. Modulators: six wave shapes, the level of a mixer track, or a value of the last note of a channel |
+| Automation | Ready-made shapes and linear, hold and bent segments for tempo, swing, the mixer, sends and every device or plugin parameter, in the song or inside a pattern. Knob movements can be recorded. Curves can be drawn with a formula. Modulators: six wave shapes, the level of a mixer track, or a value of the last note of a channel |
 | Recording | Notes from MIDI keyboards and the typing keyboard, on top of the old notes or in their place, with patterns that grow and a start with the first note. Sound from one input, or from several at once on their own tracks, with takes over a loop and punch-in. Count-in. Notes played without recording can be written afterwards |
 | MIDI | Import and export of MIDI files. Knobs of a MIDI controller can be linked to parameters. [Controller scripts](docs/controllers.md) for controllers with lights and pages. Channels can play external instruments |
 | Export | WAV, FLAC, Ogg Vorbis, Opus and MP3 of the song, the loop or one pattern, with a file per mixer track if wanted. Fixed peak or loudness. DAWproject files |
@@ -106,7 +106,23 @@ zestloops do COMMAND
 
 Right-click a knob to type a value, automate it or link it to a MIDI controller. F1 lists all keys, and they can be changed there.
 
-The bar below the song, the notes and the rack shows which part is seen. Drag it, or use Shift and the wheel, to move sideways.
+## Moving and selecting
+
+| Mouse | Result |
+| --- | --- |
+| Drag with the middle button, in the song and the notes | Moves the view, with every tool |
+| Drag with the hand tool | The same with the left button. A right-click opens the menu of a clip |
+| Wheel, with Shift, with Ctrl | Moves up and down, moves sideways, zooms |
+| Drag the bar below the song, the notes or the rack | Moves sideways |
+| Click a clip | Selects it. Shift adds clips |
+| Drag on an empty place with the select tool, or with Ctrl held | Selects all clips in the frame |
+| Click the name of a song track | Selects its clips |
+| Double-click the title of a clip, or the name of its track | Opens the clip: a pattern in the rack or the notes, a sound on the Device page, automation on the Motion page |
+| Double-click the curve of an automation clip | Adds a point. A right-click on a point removes it |
+| Right-click a clip | Opens its menu with the select tool and the hand tool. Removes the clip with the other tools |
+| Right-click an empty place in the song | Opens a menu that adds automation, a clip or a marker there |
+
+The song view follows the playhead until the view is moved sideways. It then stays where it is, and a box with an arrow at the edge of the ruler shows the bar of the playhead. Click the box to go there and follow it again.
 
 Sounds, devices, plugins and patterns can be dragged from the browser to the song, the rack, a channel, a mixer track or a drum pad. This also works between two windows. The star beside a row puts it at the top of the browser. Right-click a row to give it tags. The search finds tags too.
 
@@ -154,18 +170,31 @@ The box "Only in" lists every effect that is limited to the shown pattern, with 
 
 In the song, a limited effect works during the clips of its patterns that are not muted. Echoes and reverb ring out after the clip. A copied or split pattern keeps its effects. When the last pattern of an effect is removed, the effect is switched off.
 
+## Automation
+
+Automation moves a control while the song plays, for example the volume of a pad or the cutoff of a synth.
+
+1. Press "Add" above the song and choose "Automation", or right-click an empty place in the song. The clip starts at the playhead, or at that place.
+2. Choose the control. The one moved last is at the top, followed by the controls of the chosen channel and its mixer track. The search finds the controls of all channels, tracks and effects.
+3. The Motion page opens with the curve. Press one of the shapes below it: rise, fall, up and down, down and up, wave, pumping, on and off.
+4. Turn "Lowest" and "Highest" to set how far the control moves. They appear when the curve is not flat.
+
+A right-click on a knob or fader and "Automate in the song" does steps 1 and 2 for this control.
+
+To draw the curve, double-click it for a new point and drag the points. Drag the small circle between two points to bend the line. Right-click a point to remove it. This works on the Motion page and in the clip. A shape fills the whole clip: press it again after the clip got longer.
+
 ## Changing an effect during a pattern
 
 1. Choose the channel in the rack.
 2. Press "Effect" above the rack and choose the effect, for example Flanger. Its knobs open.
-3. Right-click a knob and choose "Automate in this pattern". The curve is on the Motion page.
-4. Double-click the curve to add a point. Drag points to move them. Drag the small circle between two points to bend the line. Right-click a point to remove it.
+3. Right-click a knob and choose "Automate in this pattern", or press "Add" beside "Automation in" the pattern on the Motion page.
+4. Choose a shape below the curve, or draw the curve as described above.
 
 The curve starts again with every repeat of the pattern. "Automate in the song" makes a clip in the song instead, which can be longer than the pattern.
 
 ## Automation from a formula
 
-Right-click an automation clip and choose "Draw with a formula". The formula is calculated along the clip and has to give a value from 0.0 to 1.0.
+Right-click an automation clip and choose "Draw with a formula", or press the same button on the Motion page. The formula is calculated along the clip and has to give a value from 0.0 to 1.0.
 
 | Name | Value |
 | --- | --- |

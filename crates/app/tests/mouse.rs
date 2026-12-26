@@ -2,7 +2,8 @@ use iced::keyboard::{self, Modifiers};
 use iced::widget::canvas::Program;
 use iced::{Event, Point, Rectangle, Size, mouse};
 use zestloops::app::{App, Options};
-use zestloops::message::{Dock, Message, NotesAct, Popup, Snap, SongAct, Tool};
+use zestloops::automate::{Form, Goal};
+use zestloops::message::{Dock, Message, MotionAct, NotesAct, Popup, Snap, SongAct, Tool};
 use zestloops::notes::{KEYS_WIDTH, RULER, RollState, VELOCITY};
 use zestloops::song::{HEAD, LanesState};
 use zestloops_model::{ClipSource, Curve, Note};
@@ -40,6 +41,16 @@ impl Hand {
         };
         if let Some(message) = action.and_then(|a| a.into_inner().0) {
             let _ = self.app.update(message);
+        }
+    }
+
+    fn cursor(&self) -> mouse::Interaction {
+        let bounds = Rectangle::new(ORIGIN, self.size);
+        let cursor = mouse::Cursor::Available(self.at + iced::Vector::new(ORIGIN.x, ORIGIN.y));
+        if self.on_song {
+            self.app.lanes().mouse_interaction(&self.lanes, bounds, cursor)
+        } else {
+            self.app.roll(self.app.current_channel().unwrap()).mouse_interaction(&self.roll, bounds, cursor)
         }
     }
 
@@ -247,6 +258,202 @@ fn loops_menus_and_muting_in_the_song() {
     assert_eq!(hand.app.focus, zestloops::app::Focus::Song);
     hand.click(Point::new(hand.song_at(7680.0, 0, 0.0).x, 8.0));
     assert!((hand.app.tick() - 7680.0).abs() < 1.0);
+}
+
+#[test]
+fn the_song_is_dragged_with_the_hand_and_the_middle_button() {
+    let mut hand = Hand::new(true);
+    let _ = hand.app.update(Message::Song(SongAct::Scroll { ticks: 9600.0, lanes: 2.0 }));
+    let place = |hand: &Hand, at: Point| hand.app.song.from + ((at.x - HEAD) / hand.app.song.scale) as f64;
+    let (from, to) = (Point::new(700.0, 200.0), Point::new(500.0, 160.0));
+    for (tool, button) in [(Tool::Hand, mouse::Button::Left), (Tool::Draw, mouse::Button::Middle)] {
+        let _ = hand.app.update(Message::Song(SongAct::Tool(tool)));
+        let (held, top) = (place(&hand, from), hand.app.song.top);
+        hand.press(button, from);
+        assert_eq!(hand.cursor(), mouse::Interaction::Grabbing);
+        hand.move_to(to);
+        assert!((place(&hand, to) - held).abs() < 1.0);
+        assert!((hand.app.song.top - top - 40.0 / hand.app.song.lane_height).abs() < 0.01);
+        hand.move_to(Point::new(9000.0, 5000.0));
+        assert_eq!((hand.app.song.from, hand.app.song.top), (0.0, 0.0));
+        assert_eq!(hand.cursor(), mouse::Interaction::Grabbing, "outside too");
+        hand.move_to(from);
+        assert!((place(&hand, from) - held).abs() < 1.0, "the held place stays under the mouse");
+        hand.release(button);
+        hand.move_to(to);
+        assert!((place(&hand, from) - held).abs() < 1.0, "a released view stays");
+    }
+    assert!(hand.app.project().clips.is_empty() && hand.undo_count() == 0);
+    let _ = hand.app.update(Message::Song(SongAct::Tool(Tool::Hand)));
+    assert_eq!(hand.cursor(), mouse::Interaction::Grab);
+}
+
+#[test]
+fn the_notes_are_dragged_with_the_hand_and_the_middle_button() {
+    let mut hand = Hand::new(false);
+    hand.click(hand.note_at(500.0, 64));
+    let _ = hand.app.update(Message::Notes(NotesAct::ScrollTo(960.0)));
+    let (from, to) = (Point::new(700.0, 150.0), Point::new(600.0, 210.0));
+    for (tool, button) in [(Tool::Hand, mouse::Button::Left), (Tool::Hand, mouse::Button::Right), (Tool::Draw, mouse::Button::Middle)] {
+        let _ = hand.app.update(Message::Notes(NotesAct::Tool(tool)));
+        let (start, top, scale, height) = (hand.app.notes.from, hand.app.notes.top, hand.app.notes.scale, hand.app.notes.key_height);
+        hand.press(button, from);
+        hand.move_to(to);
+        assert_eq!(hand.cursor(), mouse::Interaction::Grabbing);
+        assert!((hand.app.notes.from - start - (100.0 / scale) as f64).abs() < 1.0);
+        assert!((hand.app.notes.top - top - 60.0 / height).abs() < 0.01);
+        hand.move_to(from);
+        hand.release(button);
+        assert!((hand.app.notes.from - start).abs() < 1.0);
+    }
+    assert_eq!(hand.notes().len(), 1);
+}
+
+#[test]
+fn a_moved_view_does_not_jump_back_to_the_playhead() {
+    let mut hand = Hand::new(true);
+    hand.click(hand.song_at(100.0, 1, 0.5));
+    let (lane, pattern) = (hand.app.project().lanes[1].id, hand.app.pattern);
+    hand.app.edit("late clip", |p| p.add_clip(lane, 480_000, 3840, ClipSource::Pattern(pattern)));
+    let tick = |hand: &mut Hand| (0..4).for_each(|_| {
+        std::thread::sleep(std::time::Duration::from_millis(16));
+        let _ = hand.app.update(Message::Tick);
+    });
+    let _ = hand.app.update(Message::SongMode(true));
+    let far = |hand: &Hand| hand.app.lanes().away(hand.size);
+    tick(&mut hand);
+    let _ = hand.app.update(Message::Play);
+    tick(&mut hand);
+    assert!(hand.app.is_playing() && far(&hand).is_none());
+    let _ = hand.app.update(Message::Song(SongAct::Tool(Tool::Hand)));
+    for turn in 0..6 {
+        hand.drag(Point::new(1100.0, 200.0), Point::new(200.0, 200.0));
+        assert_eq!(far(&hand).is_some(), hand.song_at(hand.app.tick(), 0, 0.0).x < HEAD, "turn {turn}");
+    }
+    let from = hand.app.song.from;
+    tick(&mut hand);
+    assert_eq!(hand.app.song.from, from);
+    let (button, at) = far(&hand).unwrap();
+    assert!(button.x > HEAD && button.x < HEAD + 10.0 && (at - hand.app.tick()).abs() < 1.0);
+    hand.move_to(button.center());
+    assert_eq!(hand.cursor(), mouse::Interaction::Pointer);
+    hand.click(button.center());
+    assert!(far(&hand).is_none() && hand.app.song.follows && hand.app.song.from < 960.0);
+    let _ = hand.app.update(Message::Song(SongAct::Seek(400_000.0)));
+    tick(&mut hand);
+    assert!(far(&hand).is_none() && hand.app.song.from > 300_000.0, "a chosen place is shown");
+    let _ = hand.app.update(Message::Song(SongAct::ScrollTo(0.0)));
+    tick(&mut hand);
+    let (button, _) = far(&hand).unwrap();
+    assert!(hand.app.song.from == 0.0 && button.x + button.width > hand.size.width - 10.0);
+    let _ = hand.app.update(Message::Play);
+    tick(&mut hand);
+    let _ = hand.app.update(Message::Play);
+    tick(&mut hand);
+    assert_eq!(hand.app.song.from, 0.0, "starting does not move the view either");
+}
+
+#[test]
+fn automation_is_added_from_an_empty_place_and_shaped() {
+    let mut hand = Hand::new(true);
+    let lane = hand.app.project().lanes[2].id;
+    hand.right_click(hand.song_at(3840.0 * 2.4, 2, 0.5));
+    let place = Some((lane, 7680));
+    assert!(matches!(&hand.app.popup, Some((Popup::AddToSong(at), _)) if *at == place), "{:?}", hand.app.popup);
+    let _ = hand.app.update(Message::OpenPopup(Popup::Automate(Goal::Song(place)), Point::ORIGIN));
+    let track = hand.app.project().tracks[1].id;
+    let volume = zestloops::params::track(track, "volume");
+    let has = |app: &App, search: &str| app.param_groups(Goal::Song(place), search).iter().any(|g| g.rows.iter().any(|r| r.0 == volume));
+    let name = hand.app.project().tracks[1].name.clone();
+    assert!(has(&hand.app, &format!("{name} vol")) && !has(&hand.app, "no such control"));
+    let _ = hand.app.update(Message::Motion(MotionAct::Put(Goal::Song(place), volume.clone())));
+    let clip = hand.app.project().clips[0];
+    assert_eq!((clip.lane, clip.start, clip.length), (lane, 7680, 15_360));
+    assert_eq!((hand.app.dock, hand.app.project().lanes[2].name.as_str()), (Dock::Motion, format!("{name} Volume").as_str()));
+    let ClipSource::Automation(id) = clip.source else { unreachable!() };
+    let values = |hand: &Hand| {
+        let points = &hand.app.project().automation(id).unwrap().points;
+        let all = || points.iter().map(|p| p.value);
+        (points.len(), all().fold(9.0, f32::min), all().fold(0.0, f32::max))
+    };
+    assert_eq!(values(&hand), (2, 1.0, 1.0));
+    let _ = hand.app.update(Message::Motion(MotionAct::Form(id, Form::Wave)));
+    assert_eq!(values(&hand), (33, 0.0, 1.0));
+    for unit in [0.5, 0.4] {
+        let _ = hand.app.update(Message::Motion(MotionAct::Low(id, unit)));
+    }
+    let _ = hand.app.update(Message::Motion(MotionAct::Done));
+    let (count, low, high) = values(&hand);
+    assert!(count == 33 && (low - 0.5).abs() < 0.001 && (high - 1.0).abs() < 0.001, "{low} {high}");
+    let _ = hand.app.update(Message::Motion(MotionAct::High(id, 0.0)));
+    let _ = hand.app.update(Message::Motion(MotionAct::Done));
+    assert!(values(&hand).2 > values(&hand).1, "the shape is kept");
+    let _ = hand.app.update(Message::Motion(MotionAct::Form(id, Form::Rise)));
+    assert_eq!(values(&hand).0, 2);
+    for left in [33, 33, 33, 2] {
+        let _ = hand.app.update(Message::Undo);
+        assert_eq!(values(&hand).0, left);
+    }
+    let _ = hand.app.update(Message::Automate(volume));
+    assert_eq!((hand.app.project().clips.len(), hand.app.song.selected.clone()), (1, [clip.id].into()));
+    let (lanes, pattern): (Vec<_>, _) = (hand.app.project().lanes.iter().map(|l| l.id).collect(), hand.app.pattern);
+    hand.app.edit("patterns", |p| lanes.iter().for_each(|lane| _ = p.add_clip(*lane, 38_400, 3840, ClipSource::Pattern(pattern))));
+    let _ = hand.app.update(Message::Automate(zestloops::params::track(track, "pan")));
+    let clip = *hand.app.project().clips.last().unwrap();
+    assert!(!lanes.contains(&clip.lane), "automation does not go between the patterns of a track");
+    let row = lanes.len() as f32;
+    let _ = hand.app.update(Message::Resized(iced::window::Id::unique(), Size::new(1500.0, 700.0)));
+    hand.app.show_clip(clip.id);
+    assert!(hand.app.song.top > 0.0 && hand.app.song.top <= row, "{}", hand.app.song.top);
+}
+
+#[test]
+fn a_right_click_opens_the_menu_only_where_nothing_was_erased() {
+    let mut hand = Hand::new(true);
+    hand.click(hand.song_at(100.0, 0, 0.5));
+    assert_eq!(hand.app.project().clips.len(), 1);
+    hand.right_click(hand.song_at(100.0, 0, 0.5));
+    assert!(hand.app.project().clips.is_empty() && hand.app.popup.is_none());
+    hand.press(mouse::Button::Right, hand.song_at(9000.0, 1, 0.5));
+    hand.move_to(hand.song_at(12_000.0, 1, 0.5));
+    hand.release(mouse::Button::Right);
+    assert!(hand.app.popup.is_none());
+    for tool in [Tool::Draw, Tool::Select, Tool::Hand] {
+        let _ = hand.app.update(Message::Song(SongAct::Tool(tool)));
+        hand.right_click(hand.song_at(9000.0, 1, 0.5));
+        assert!(matches!(hand.app.popup, Some((Popup::AddToSong(Some(_)), _))), "{tool:?}");
+        let _ = hand.app.update(Message::ClosePopup);
+    }
+}
+
+#[test]
+fn an_automation_clip_and_its_track_are_opened() {
+    let mut hand = Hand::new(true);
+    let track = hand.app.project().tracks[1].id;
+    let lanes: Vec<_> = hand.app.project().lanes.iter().map(|l| l.id).collect();
+    let pattern = hand.app.pattern;
+    let (id, clip) = hand.app.edit("automation", |p| {
+        let id = p.add_automation("Kick volume", zestloops::params::track(track, "volume"), 0.5, 7680);
+        p.add_clip(lanes[2], 0, 3840, ClipSource::Pattern(pattern));
+        (id, p.add_clip(lanes[1], 0, 7680, ClipSource::Automation(id)))
+    });
+    hand.click(hand.song_at(3000.0, 1, 0.1));
+    assert_eq!(hand.app.song.selected, [clip].into());
+    assert_eq!(hand.app.dock, Dock::Notes, "one click selects only");
+    hand.click(hand.song_at(3000.0, 1, 0.1));
+    assert_eq!(hand.app.dock, Dock::Motion);
+    assert_eq!(hand.app.chosen_automation().map(|(c, a)| (c.id, a.id)), Some((clip, id)));
+    let points = vec![zestloops_model::Point { tick: 0, value: 1.0, curve: Curve::Linear }];
+    let _ = hand.app.update(Message::Motion(MotionAct::Points(id, points.clone())));
+    let _ = hand.app.update(Message::Motion(MotionAct::Done));
+    assert_eq!(hand.app.project().automation(id).unwrap().points, points);
+    hand.click(Point::new(40.0, hand.song_at(0.0, 2, 0.5).y));
+    assert!(hand.app.song.selected.len() == 1 && hand.app.chosen_automation().is_none());
+    let _ = hand.app.update(Message::Dock(Dock::Rack));
+    hand.click(Point::new(40.0, hand.song_at(0.0, 1, 0.5).y));
+    assert_eq!((hand.app.song.selected.clone(), hand.app.dock), ([clip].into(), Dock::Rack));
+    hand.click(Point::new(40.0, hand.song_at(0.0, 1, 0.5).y));
+    assert_eq!(hand.app.dock, Dock::Motion);
 }
 
 #[test]

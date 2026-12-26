@@ -9,6 +9,7 @@ use zestloops::browser::Tab;
 use zestloops::message::{BrowserAct, Dock, Message, SongAct};
 use zestloops::pads::PadAct;
 use zestloops::params;
+use zestloops_model::file;
 use zestloops_model::time::{TICKS_PER_QUARTER, TICKS_PER_STEP, Tick};
 use zestloops_model::{ChannelId, ClipSource, Curve, Device, Note, ParamOwner, PatternId, Point, Project, SlotId, TrackId};
 
@@ -17,7 +18,10 @@ const SIZE: Size = Size::new(1500.0, 920.0);
 const CHORDS: [[u8; 4]; 4] = [[57, 60, 64, 67], [53, 57, 60, 64], [48, 55, 60, 64], [55, 59, 62, 69]];
 
 fn main() {
-    let folder = PathBuf::from(std::env::args().nth(1).expect("the folder for the pictures"));
+    let folder = PathBuf::from(std::env::args().nth(1).expect("a folder for the pictures, or a project file to write"));
+    if folder.extension().is_some_and(|e| e == file::EXTENSION) {
+        return save(&folder);
+    }
     std::fs::create_dir_all(&folder).unwrap();
     let mut app = App::boot(Options { silent: true, isolated: true, open: None }).0;
     let _ = app.update(Message::Resized(iced::window::Id::unique(), SIZE));
@@ -63,6 +67,19 @@ fn main() {
     let _ = app.update(Message::Track(app.project().master().id));
     let _ = app.update(Message::Dock(Dock::Analysis));
     shoot(&mut app, &folder, "analysis", 18.6, 480.0);
+}
+
+fn save(path: &Path) {
+    assert!(!path.exists(), "{} exists already", path.display());
+    let riser = std::env::temp_dir().join(format!("zestloops-demo-{}", std::process::id())).join("Riser.wav");
+    let folder = riser.parent().unwrap();
+    std::fs::create_dir_all(folder).unwrap();
+    write_riser(&riser);
+    let mut project = Song::new(&riser).project;
+    let sound = std::fs::read(&riser).unwrap();
+    std::fs::remove_dir_all(folder).unwrap();
+    project.samples.iter_mut().for_each(|s| s.path = "Riser.wav".into());
+    file::save(&project, path, |_| Some(sound.clone())).unwrap();
 }
 
 fn show_pattern(app: &mut App, pattern: PatternId, channel: ChannelId) {
@@ -167,25 +184,31 @@ impl Song {
         p.bpm = 122.0;
         p.swing = 0.12;
         let mut channel = |name: &str, kind: &str, preset: &str, volume: f32, pan: f32| {
-            let id = p.add_channel(name, device(kind, preset));
+            let sound = match name {
+                "Bass" => adjusted(device(kind, preset), &[("volume", -3.0), ("cutoff", 650.0)]),
+                "Pad" => adjusted(device(kind, preset), &[("volume", -5.0)]),
+                _ => device(kind, preset),
+            };
+            let id = p.add_channel(name, sound);
             let track = p.add_track(name);
             let channel = p.channel_mut(id).unwrap();
             (channel.track, channel.volume, channel.pan) = (track, volume, pan);
             (id, track)
         };
-        let (kick, kick_track) = channel("Kick", "drum", "Hard kick", 0.8, 0.0);
-        let (snare, snare_track) = channel("Snare", "drum", "Snare", 0.6, 0.0);
-        let (clap, clap_track) = channel("Clap", "drum", "Clap", 0.5, 0.1);
-        let (hat, hat_track) = channel("Closed hat", "drum", "Closed hat", 0.45, -0.2);
-        let (open, open_track) = channel("Open hat", "drum", "Open hat", 0.4, 0.25);
-        let (bass, bass_track) = channel("Bass", "synth", "Round bass", 0.7, 0.0);
-        let (keys, keys_track) = channel("Keys", "fm", "Electric piano", 0.55, -0.1);
-        let (pad, pad_track) = channel("Pad", "wavetable", "Moving pad", 0.4, 0.0);
-        let (pluck, pluck_track) = channel("Pluck", "synth", "Pluck", 0.5, 0.2);
+        let (kick, kick_track) = channel("Kick", "drum", "Hard kick", 0.72, 0.0);
+        let (snare, snare_track) = channel("Snare", "drum", "Snare", 0.78, 0.0);
+        let (clap, clap_track) = channel("Clap", "drum", "Clap", 0.95, 0.1);
+        let (hat, hat_track) = channel("Closed hat", "drum", "Closed hat", 0.78, -0.2);
+        let (open, open_track) = channel("Open hat", "drum", "Open hat", 0.78, 0.25);
+        let (bass, bass_track) = channel("Bass", "synth", "Round bass", 0.9, 0.0);
+        let (keys, keys_track) = channel("Keys", "fm", "Electric piano", 0.78, -0.1);
+        let (pad, pad_track) = channel("Pad", "wavetable", "Moving pad", 0.78, 0.0);
+        let (pluck, pluck_track) = channel("Pluck", "synth", "Pluck", 0.9, 0.2);
         let pads = p.add_channel("Percussion", Device::Patch(zestloops::patches::kit()));
         let pads_track = p.add_track("Percussion");
-        (p.channel_mut(pads).unwrap().track, p.channel_mut(pads).unwrap().volume) = (pads_track, 0.5);
+        (p.channel_mut(pads).unwrap().track, p.channel_mut(pads).unwrap().volume) = (pads_track, 0.7);
         let drum_bus = p.add_track("Drums");
+        let rise = p.add_track("Riser");
         let space = p.add_track("Reverb");
         let echo = p.add_track("Echo");
         let master = p.master().id;
@@ -193,21 +216,21 @@ impl Song {
             p.set_send(track, master, None);
             p.set_send(track, drum_bus, Some(1.0));
         }
-        for (track, to, level) in [(snare_track, space, 0.2), (keys_track, space, 0.35), (pad_track, space, 0.5), (pluck_track, echo, 0.45), (keys_track, echo, 0.15)] {
+        for (track, to, level) in [(snare_track, space, 0.5), (keys_track, space, 0.6), (pad_track, space, 0.7), (pluck_track, space, 0.5), (pluck_track, echo, 0.8), (keys_track, echo, 0.4), (rise, space, 0.6)] {
             p.set_send(track, to, Some(level));
         }
-        let levels = [(kick_track, 0.95), (snare_track, 0.8), (clap_track, 0.62), (hat_track, 0.55), (open_track, 0.5), (bass_track, 0.82), (keys_track, 0.7), (pad_track, 0.58), (pluck_track, 0.64), (pads_track, 0.6), (drum_bus, 0.88), (space, 0.6), (echo, 0.5)];
+        let levels = [(kick_track, 0.9), (snare_track, 0.95), (clap_track, 0.95), (hat_track, 0.84), (open_track, 0.72), (bass_track, 0.92), (keys_track, 0.74), (pad_track, 0.85), (pluck_track, 0.85), (pads_track, 0.6), (rise, 0.7), (drum_bus, 0.94), (space, 0.85), (echo, 0.8)];
         for (track, volume) in levels {
             p.track_mut(track).unwrap().volume = volume;
         }
         for (track, pan) in [(hat_track, -0.25), (open_track, 0.3), (keys_track, -0.15), (pluck_track, 0.25)] {
             p.track_mut(track).unwrap().pan = pan;
         }
-        let equaliser = p.add_effect(drum_bus, shaped_equaliser()).unwrap();
+        let equaliser = p.add_effect(drum_bus, adjusted(Device::built_in("eq"), &[("low_gain", 2.0), ("mid_a_gain", -4.0), ("mid_b_gain", 2.5), ("high_gain", 3.5)])).unwrap();
         p.add_effect(drum_bus, device("compressor", "Glue"));
         p.add_effect(drum_bus, device("distortion", "Warm"));
         p.add_effect(kick_track, device("eq", "Kick"));
-        let ducked = p.add_effect(bass_track, device("compressor", "Pump from a key")).unwrap();
+        let ducked = p.add_effect(bass_track, adjusted(device("compressor", "Pump from a key"), &[("threshold", -22.0), ("ratio", 4.0), ("release", 130.0)])).unwrap();
         p.set_sidechain(ducked, Some(kick_track));
         p.add_effect(keys_track, device("chorus", "Wide"));
         p.add_effect(pad_track, device("eq", "Clear the lows"));
@@ -288,12 +311,12 @@ impl Song {
         }
         let sample = p.add_sample(riser.to_path_buf());
         for bar in [2, 14] {
-            p.add_clip(lanes[6], bar * BAR, 2 * BAR, ClipSource::audio(sample, space));
+            p.add_clip(lanes[6], bar * BAR, 2 * BAR, ClipSource::audio(sample, rise));
         }
         let cutoff = params::target(ParamOwner::Channel(pluck), "cutoff");
-        let sweep = [(0, 90.0, 0.4), (4 * BAR, 9000.0, -0.3), (6 * BAR, 400.0, 0.5), (8 * BAR, 15000.0, 0.0), (12 * BAR, 900.0, 0.0), (15 * BAR, 15000.0, 0.0), (16 * BAR, 90.0, 0.0)];
+        let sweep = [(0, 500.0, 0.4), (4 * BAR, 6000.0, -0.3), (6 * BAR, 700.0, 0.5), (8 * BAR, 9000.0, 0.0), (12 * BAR, 1500.0, 0.0), (15 * BAR, 12000.0, 0.0), (16 * BAR, 500.0, 0.0)];
         let volume = params::track(pad_track, "volume");
-        let swell = [(0, 0.02, 0.3), (4 * BAR, 1.0, 0.0), (7 * BAR, 0.3, 0.3), (8 * BAR, 0.9, 0.0), (12 * BAR, 0.45, 0.0), (15 * BAR, 1.1, 0.0), (16 * BAR, 0.02, 0.0)];
+        let swell = [(0, 0.5, 0.3), (4 * BAR, 1.0, 0.0), (7 * BAR, 0.6, 0.3), (8 * BAR, 0.9, 0.0), (12 * BAR, 0.7, 0.0), (15 * BAR, 1.1, 0.0), (16 * BAR, 0.4, 0.0)];
         for (lane, name, target, points) in [(7, "Pluck cutoff", cutoff, sweep), (8, "Pad volume", volume, swell)] {
             let id = p.add_automation(name, target, 0.5, 16 * BAR);
             p.automation_mut(id).unwrap().points = points.map(|(tick, value, bend)| Point { tick, value, curve: Curve::Bend(bend) }).into();
@@ -307,12 +330,11 @@ impl Song {
     }
 }
 
-fn shaped_equaliser() -> Device {
-    let mut device = Device::built_in("eq");
-    if let Device::BuiltIn { params, .. } = &mut device {
-        for (id, value) in [("low_gain", 3.0), ("mid_a_gain", -4.0), ("mid_b_gain", 2.5), ("high_gain", 3.5)] {
-            assert!(zestloops_dsp::device("eq").unwrap().param(id).is_some(), "{id}");
-            params.insert(id.into(), value);
+fn adjusted(mut device: Device, values: &[(&str, f32)]) -> Device {
+    if let Device::BuiltIn { kind, params, .. } = &mut device {
+        for (id, value) in values {
+            assert!(zestloops_dsp::device(kind).unwrap().param(id).is_some(), "{kind}: {id}");
+            params.insert(id.to_string(), *value);
         }
     }
     device

@@ -117,7 +117,7 @@ enum Drag {
     Erase(Point),
     Velocity(Point),
     Key(u8),
-    Pan(Point),
+    Pan { tick: f64, key: f32 },
     Seek,
 }
 
@@ -232,6 +232,10 @@ impl Roll {
             state.drag = Drag::Key(key);
             return Some(NotesAct::Audition(Some(key)));
         }
+        if self.tool == Tool::Hand {
+            state.drag = self.hold(at);
+            return None;
+        }
         let hit = self.under(at);
         if self.tool == Tool::Cut {
             return hit.and_then(|index| self.cut(index, at, state.modifiers.alt()));
@@ -267,6 +271,10 @@ impl Roll {
         let start = self.before(self.tick(at.x), free);
         state.drag = Drag::Move { tick: self.tick(at.x), key: self.key(at.y), notes: notes.clone(), anchor: start };
         Some(NotesAct::Put(notes))
+    }
+
+    fn hold(&self, at: Point) -> Drag {
+        Drag::Pan { tick: self.tick(at.x), key: self.top - (at.y - RULER) / self.key_height }
     }
 
     fn cut(&self, index: usize, at: Point, free: bool) -> Option<NotesAct> {
@@ -365,10 +373,9 @@ impl Roll {
                 let key = self.key(at.y).clamp(0, 127) as u8;
                 (std::mem::replace(last, key) != key).then_some(NotesAct::Audition(Some(key)))
             }
-            Drag::Pan(last) => {
-                let moved = at - *last;
-                *last = at;
-                Some(NotesAct::Scroll { ticks: -(moved.x / self.scale) as f64, keys: moved.y / self.key_height })
+            Drag::Pan { tick, key } => {
+                let top = *key + (at.y - RULER) / self.key_height;
+                Some(NotesAct::Look { from: *tick - ((at.x - KEYS_WIDTH) / self.scale) as f64, top })
             }
         }
     }
@@ -529,7 +536,7 @@ impl Roll {
     }
 }
 
-pub fn draw_ruler(frame: &mut Frame, area: Rectangle, meters: &MeterMap, from: f64, scale: f32) {
+pub fn draw_ruler(frame: &mut Frame, area: Rectangle, meters: &MeterMap, from: f64, scale: f32, covered: &[Rectangle]) {
     let c = colors();
     frame.fill_rectangle(area.position(), area.size(), c.panel);
     let to = from + (area.width / scale) as f64;
@@ -548,7 +555,10 @@ pub fn draw_ruler(frame: &mut Frame, area: Rectangle, meters: &MeterMap, from: f
             line(frame, Point::new(x, area.y + area.height * 0.35), Point::new(x, area.y + area.height), c.line, 1.0);
             let color = if changed { c.warm } else { c.muted };
             let name = if changed { format!("{}  {}/{}", number + 1, meter.beats, meter.unit) } else { format!("{}", number + 1) };
-            draw_text(frame, name, Point::new(x + 4.0, area.y + area.height / 2.0), 11.0, color, Place::Left);
+            let place = Rectangle::new(Point::new(x + 4.0, area.y), Size::new(name.len() as f32 * 6.5, area.height));
+            if !covered.iter().any(|c| c.intersects(&place)) {
+                draw_text(frame, name, Point::new(place.x, place.center_y()), 11.0, color, Place::Left);
+            }
         }
     }
     line(frame, Point::new(area.x, area.y + area.height), Point::new(area.x + area.width, area.y + area.height), c.line, 1.0);
@@ -582,12 +592,12 @@ impl canvas::Program<Message> for Roll {
                         }
                         Some(act.map_or_else(canvas::Action::capture, send))
                     }
-                    mouse::Button::Right => {
+                    mouse::Button::Right if self.tool != Tool::Hand => {
                         state.drag = Drag::Erase(at);
                         Some(self.erase(at, at).map_or_else(canvas::Action::capture, send))
                     }
-                    mouse::Button::Middle => {
-                        state.drag = Drag::Pan(at);
+                    mouse::Button::Middle | mouse::Button::Right => {
+                        state.drag = self.hold(at);
                         Some(canvas::Action::capture())
                     }
                     _ => None,
@@ -632,7 +642,7 @@ impl canvas::Program<Message> for Roll {
             frame.fill_rectangle(Point::ORIGIN, Size::new(KEYS_WIDTH, size.height), c.panel);
             draw_text(frame, self.property.name(), Point::new(8.0, size.height - VELOCITY / 2.0), 10.0, c.soft, Place::Left);
             let ruler = Rectangle::new(Point::new(KEYS_WIDTH, 0.0), Size::new(size.width - KEYS_WIDTH, RULER));
-            draw_ruler(frame, ruler, &MeterMap::new(self.meter, &[]), self.from, self.scale);
+            draw_ruler(frame, ruler, &MeterMap::new(self.meter, &[]), self.from, self.scale, &[]);
             if let Some(name) = &self.named {
                 draw_text(frame, name.clone(), Point::new(KEYS_WIDTH / 2.0, RULER / 2.0), 11.0, c.accent, Place::Center);
             }
@@ -660,17 +670,20 @@ impl canvas::Program<Message> for Roll {
     }
 
     fn mouse_interaction(&self, state: &RollState, bounds: Rectangle, cursor: mouse::Cursor) -> mouse::Interaction {
-        let Some(at) = cursor.position_in(bounds) else { return mouse::Interaction::default() };
         match &state.drag {
-            Drag::Move { .. } | Drag::Pan(_) => return mouse::Interaction::Grabbing,
+            Drag::Move { .. } | Drag::Pan { .. } => return mouse::Interaction::Grabbing,
             Drag::Resize { .. } => return mouse::Interaction::ResizingHorizontally,
             _ => {}
         }
+        let Some(at) = cursor.position_in(bounds) else { return mouse::Interaction::default() };
         if at.x < KEYS_WIDTH || at.y < RULER {
             return mouse::Interaction::Pointer;
         }
         if at.y > bounds.height - VELOCITY {
             return mouse::Interaction::ResizingVertically;
+        }
+        if self.tool == Tool::Hand {
+            return mouse::Interaction::Grab;
         }
         match self.under(at) {
             Some(index) if self.tool != Tool::Cut => {
@@ -796,6 +809,7 @@ impl App {
             space::horizontal().width(4),
             tool("pencil", "Draw notes", Tool::Draw),
             tool("select", "Select notes", Tool::Select),
+            tool("hand", "Drag the view. The middle mouse button does this with every tool", Tool::Hand),
             tool("cut", "Cut notes", Tool::Cut),
             space::horizontal().width(4),
             named("Snap", choose(Snap::ALL.to_vec(), Some(v.snap), 104, |s| Message::Notes(NotesAct::Snap(s)))),

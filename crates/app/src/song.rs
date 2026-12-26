@@ -6,7 +6,7 @@ use iced::widget::{column, container, row, space};
 use iced::{Alignment, Color, Element, Event, Length, Point, Rectangle, Renderer, Size, Task, Theme, Vector, keyboard, mouse};
 use zestloops_dsp::ParamSpec;
 use zestloops_model::{
-    Automation, AutomationId, Clip, ClipId, ClipSource, Curve, Lane, Marker, MeterMap, Pattern, Sound, TICKS_PER_QUARTER,
+    Automation, AutomationId, Clip, ClipId, ClipSource, Curve, Lane, LaneId, Marker, MeterMap, Pattern, Sound, TICKS_PER_QUARTER,
     Tick,
 };
 
@@ -24,6 +24,7 @@ use crate::theme::{self, Look, colors, fade, mix, rgb};
 pub const HEAD: f32 = 132.0;
 const TITLE: f32 = 15.0;
 const EDGE: f32 = 7.0;
+const AWAY: Size = Size::new(42.0, RULER - 4.0);
 const CROWDED: f64 = 10.0;
 
 #[derive(Debug, Clone)]
@@ -36,6 +37,7 @@ pub struct SongView {
     pub tool: Tool,
     pub brush: ClipSource,
     pub selected: HashSet<ClipId>,
+    pub follows: bool,
 }
 
 impl SongView {
@@ -49,6 +51,7 @@ impl SongView {
             tool: Tool::Draw,
             brush,
             selected: HashSet::new(),
+            follows: true,
         }
     }
 }
@@ -97,9 +100,9 @@ enum Drag {
     End { tick: f64, clips: Vec<(Clip, usize)>, anchor: Tick },
     Start { tick: f64, clips: Vec<(Clip, usize)>, anchor: Tick },
     Paint { row: usize, next: Tick },
-    Erase(Point),
+    Erase { last: Point, spot: Option<(Point, LaneId, Tick, Point)> },
     Band { from: Point, to: Point, keep: Vec<ClipId> },
-    Pan(Point),
+    Pan { tick: f64, row: f32 },
     Seek,
     Loop { from: Tick, moved: bool, screen: Point },
     Slip { tick: f64, clips: Vec<(Clip, usize)>, anchor: Tick },
@@ -324,6 +327,42 @@ impl Lanes {
         Some(SongAct::Pick(view.clip.id, ids))
     }
 
+    pub fn away(&self, size: Size) -> Option<(Rectangle, f64)> {
+        let tick = self.playhead?;
+        let x = self.x(tick);
+        let is_left = x < HEAD;
+        let left = if is_left { HEAD + 3.0 } else { size.width - AWAY.width - 3.0 };
+        (is_left || x > size.width).then(|| (Rectangle::new(Point::new(left, 2.0), AWAY), tick))
+    }
+
+    fn is_on_away(&self, bounds: Rectangle, cursor: mouse::Cursor) -> bool {
+        let at = cursor.position_in(bounds);
+        at.zip(self.away(bounds.size())).is_some_and(|(at, (area, _))| area.contains(at))
+    }
+
+    fn draw_away(&self, frame: &mut Frame, size: Size) {
+        let Some((area, tick)) = self.away(size) else { return };
+        let color = if self.song_mode { colors().accent } else { colors().faint };
+        let ink = theme::readable_on(color);
+        let is_left = tick < self.from;
+        let (tip, way) = if is_left { (area.x + 5.0, 5.0) } else { (area.x + area.width - 5.0, -5.0) };
+        let middle = area.center_y();
+        let arrow = Path::new(|b| {
+            b.move_to(Point::new(tip, middle));
+            b.line_to(Point::new(tip + way, middle - 4.0));
+            b.line_to(Point::new(tip + way, middle + 4.0));
+            b.close();
+        });
+        let bar = self.meters.bar_number(tick) + 1;
+        rounded(frame, area.position(), area.size(), 4.0, color);
+        frame.fill(&arrow, ink);
+        draw_text(frame, bar.to_string(), Point::new(area.center_x() + way / 2.0, middle), 11.0, ink, Place::Center);
+    }
+
+    fn hold(&self, at: Point) -> Drag {
+        Drag::Pan { tick: self.tick(at.x), row: self.top + (at.y - RULER) / self.lane_height }
+    }
+
     fn press(&self, state: &mut LanesState, at: Point) -> Option<SongAct> {
         if at.y < RULER {
             if let Some(marker) = self.marker_under(at) {
@@ -335,13 +374,24 @@ impl Lanes {
             }
             return None;
         }
+        if self.tool == Tool::Hand && at.x >= HEAD {
+            state.drag = self.hold(at);
+            return None;
+        }
         let row = self.row(at.y);
         let lane = self.lanes.get(usize::try_from(row).ok()?)?;
         if at.x < HEAD {
             if at.x < 22.0 && self.open.get(row as usize).is_some_and(|o| o.0) {
                 return Some(SongAct::FoldLane(lane.id));
             }
-            return (at.x > HEAD - 30.0).then_some(SongAct::MuteLane(lane.id));
+            if at.x > HEAD - 30.0 {
+                return Some(SongAct::MuteLane(lane.id));
+            }
+            let mut inside = self.clips.iter().filter(|v| v.clip.lane == lane.id).map(|v| v.clip.id);
+            return match state.presses.is_double(at) {
+                true => inside.next().map(SongAct::Open),
+                false => Some(SongAct::Select(inside.collect())),
+            };
         }
         if let Some(view) = self.under(at) {
             return if self.is_locked(view) { None } else { self.press_clip(state, view, at) };
@@ -376,6 +426,13 @@ impl Lanes {
             return Some(SongAct::LaneMenu(self.lanes.get(row)?.id, screen));
         }
         let view = self.under(at);
+        let spot = self.lanes.get(row).filter(|l| view.is_none() && !l.locked).map(|l| (l.id, self.meters.bar_start(self.tick(at.x))));
+        if let (Tool::Hand | Tool::Select, Some((lane, start))) = (self.tool, spot) {
+            return Some(SongAct::AddMenu(lane, start, screen));
+        }
+        if self.tool == Tool::Hand {
+            return Some(SongAct::Menu(view?.clip.id, screen));
+        }
         if let Some(view) = view
             && let (Content::Curve { automation, .. }, Some(index)) = (&view.content, self.point_under(view, at))
             && automation.points.len() > 1
@@ -387,7 +444,7 @@ impl Lanes {
         if self.tool == Tool::Select {
             return Some(SongAct::Menu(view?.clip.id, screen));
         }
-        state.drag = Drag::Erase(at);
+        state.drag = Drag::Erase { last: at, spot: spot.map(|(lane, start)| (at, lane, start, screen)) };
         view.filter(|v| !self.is_locked(v)).map(|v| SongAct::Remove(v.clip.id))
     }
 
@@ -498,7 +555,8 @@ impl Lanes {
                 *next += self.brush_length * count;
                 Some(SongAct::AddMany { lane, start, count })
             }
-            Drag::Erase(last) => {
+            Drag::Erase { last, spot } => {
+                *spot = spot.filter(|s| s.0.distance(at) < 4.0);
                 let path = std::mem::replace(last, at);
                 let steps = (path.distance(at) / 4.0).ceil().max(1.0) as usize;
                 let along = |i: usize| path + (at - path) * (i as f32 / steps as f32);
@@ -517,10 +575,9 @@ impl Lanes {
                 };
                 Some(SongAct::Select(self.clips.iter().filter(inside).map(|v| v.clip.id).collect()))
             }
-            Drag::Pan(last) => {
-                let moved = at - *last;
-                *last = at;
-                Some(SongAct::Scroll { ticks: -(moved.x / self.scale) as f64, lanes: -moved.y / self.lane_height })
+            Drag::Pan { tick, row } => {
+                let top = *row - (at.y - RULER) / self.lane_height;
+                Some(SongAct::Look { from: *tick - ((at.x - HEAD) / self.scale) as f64, top })
             }
             Drag::Point { id, clip, index } => {
                 let view = self.clips.iter().find(|v| v.clip.id == *clip)?;
@@ -768,6 +825,7 @@ impl Lanes {
 
     fn draw_markers(&self, frame: &mut Frame, size: Size) {
         let c = colors();
+        let away = self.away(size).map(|a| a.0);
         for marker in &self.markers {
             let flag = self.flag(marker);
             if flag.x + flag.width < HEAD || flag.x > size.width {
@@ -778,7 +836,9 @@ impl Lanes {
             rounded(frame, area.position(), area.size(), 3.0, c.midi);
             if flag.x >= HEAD {
                 line(frame, Point::new(flag.x, 0.0), Point::new(flag.x, size.height), fade(c.midi, 0.6), 1.0);
-                draw_text(frame, marker.name.clone(), Point::new(flag.x + 5.0, 10.5), 10.5, theme::readable_on(c.midi), Place::Left);
+                if !away.is_some_and(|away| away.intersects(&area)) {
+                    draw_text(frame, marker.name.clone(), Point::new(flag.x + 5.0, 10.5), 10.5, theme::readable_on(c.midi), Place::Left);
+                }
             }
         }
     }
@@ -832,6 +892,9 @@ impl canvas::Program<Message> for Lanes {
                 state.modifiers = *modifiers;
                 None
             }
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) if self.is_on_away(bounds, cursor) => {
+                Some(send(SongAct::ToPlayhead))
+            }
             Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) if self.tool == Tool::Launch => {
                 let at = cursor.position_in(bounds)?;
                 if at.x < HEAD {
@@ -850,7 +913,7 @@ impl canvas::Program<Message> for Lanes {
                     mouse::Button::Left => self.press(state, at),
                     mouse::Button::Right => self.press_right(state, at, cursor.position()?),
                     mouse::Button::Middle => {
-                        state.drag = Drag::Pan(at);
+                        state.drag = self.hold(at);
                         None
                     }
                     _ => return None,
@@ -868,6 +931,7 @@ impl canvas::Program<Message> for Lanes {
                 match std::mem::take(&mut state.drag) {
                     Drag::None => None,
                     Drag::Loop { from, moved: false, screen } => Some(send(SongAct::RulerMenu(from, screen))),
+                    Drag::Erase { spot: Some((_, lane, start, screen)), .. } => Some(send(SongAct::AddMenu(lane, start, screen))),
                     _ => Some(send(SongAct::Done)),
                 }
             }
@@ -906,7 +970,8 @@ impl canvas::Program<Message> for Lanes {
             frame.fill_rectangle(Point::ORIGIN, Size::new(HEAD, size.height), c.panel);
             line(frame, Point::new(HEAD, 0.0), Point::new(HEAD, size.height), c.line, 1.0);
             let ruler = Rectangle::new(Point::new(HEAD, 0.0), Size::new(size.width - HEAD, RULER));
-            draw_ruler(frame, ruler, &self.meters, self.from, self.scale);
+            let covered: Vec<Rectangle> = self.markers.iter().map(|m| self.flag(m)).chain(self.away(size).map(|a| a.0)).collect();
+            draw_ruler(frame, ruler, &self.meters, self.from, self.scale, &covered);
             self.draw_markers(frame, size);
             if let Some((from, to)) = self.loop_region {
                 let (a, b) = (self.x(from as f64).max(HEAD), self.x(to as f64).max(HEAD));
@@ -916,7 +981,7 @@ impl canvas::Program<Message> for Lanes {
         };
         let steps: [&dyn Fn(&mut Frame); 4] =
             [&|frame| self.draw_grid(frame, size), &clips, &ruler, &|frame| self.draw_heads(frame, size)];
-        let mut drawn = state.layers.draw(self.key_of(), renderer, size, &steps);
+        let mut drawn = state.layers.draw(fingerprint((self.key_of(), self.away(size).map(|a| a.0.x.to_bits()))), renderer, size, &steps);
         let mut frame = Frame::new(renderer, size);
         if let Some(x) = self.playhead.map(|t| self.x(t)).filter(|x| *x >= HEAD) {
             let color = if self.song_mode { c.accent } else { c.faint };
@@ -943,19 +1008,23 @@ impl canvas::Program<Message> for Lanes {
         if let Drag::Band { from, to, .. } = &state.drag {
             draw_band(&mut frame, *from, *to);
         }
+        self.draw_away(&mut frame, size);
         drawn.push(frame.into_geometry());
         drawn
     }
 
     fn mouse_interaction(&self, state: &LanesState, bounds: Rectangle, cursor: mouse::Cursor) -> mouse::Interaction {
-        let Some(at) = cursor.position_in(bounds) else { return mouse::Interaction::default() };
         match &state.drag {
-            Drag::Move { .. } | Drag::Pan(_) | Drag::Point { .. } | Drag::Fade { .. } => return mouse::Interaction::Grabbing,
+            Drag::Move { .. } | Drag::Pan { .. } | Drag::Point { .. } | Drag::Fade { .. } => return mouse::Interaction::Grabbing,
             Drag::End { .. } | Drag::Start { .. } | Drag::Slip { .. } => return mouse::Interaction::ResizingHorizontally,
             _ => {}
         }
+        let Some(at) = cursor.position_in(bounds) else { return mouse::Interaction::default() };
         if at.y < RULER || at.x < HEAD || self.tool == Tool::Launch {
             return mouse::Interaction::Pointer;
+        }
+        if self.tool == Tool::Hand {
+            return mouse::Interaction::Grab;
         }
         let Some(view) = self.under(at) else { return mouse::Interaction::Crosshair };
         if self.is_locked(view) {
@@ -1139,6 +1208,7 @@ impl App {
                 }
             }
             None if room < 860.0 => String::new(),
+            None if v.selected.len() == 1 => "Double-click the title of the clip to open it".into(),
             None => "Right-drag on the ruler to loop a part".into(),
         };
         let on = |on: bool| if on { Look::On } else { Look::Raised };
@@ -1176,6 +1246,7 @@ impl App {
             crate::kit::menu_button(crate::kit::chip("song", arrangement), "Arrangements", |at| Message::OpenPopup(Popup::Arrangement, at)),
             tool("pencil", "Place clips", Tool::Draw),
             tool("select", "Select clips", Tool::Select),
+            tool("hand", "Drag the view. The middle mouse button does this with every tool", Tool::Hand),
             tool("cut", "Cut clips", Tool::Cut),
             tool("slip", "Move what is inside a clip without moving the clip", Tool::Slip),
             tool("launch", "Start and stop clips live. Click the ruler to start all clips there", Tool::Launch),
@@ -1190,8 +1261,7 @@ impl App {
                 if project.crossfade { Look::On } else { Look::Plain },
                 Some(Message::Song(SongAct::Crossfade)),
             ),
-            icon_button("flag", "Add a marker at the playhead (Ctrl+K)", Look::Plain, Some(Message::Song(SongAct::AddMarker))),
-            icon_button("plus", "Add a song track", Look::Plain, Some(Message::AddLane)),
+            crate::kit::menu_button(crate::kit::chip("plus", "Add"), "Automation, a song track or a marker", |at| Message::OpenPopup(Popup::AddToSong(None), at)),
         ]
         .spacing(6)
         .align_y(Alignment::Center);

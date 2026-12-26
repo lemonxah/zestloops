@@ -293,27 +293,6 @@ impl App {
         }
     }
 
-    pub fn automate(&mut self, target: ParamTarget) {
-        let Some(param) = params::get(self.project(), &self.controller.plugins, &target) else { return };
-        if let Some(known) = self.project().automations.iter().find(|a| a.target == target).map(|a| a.id) {
-            self.song.brush = ClipSource::Automation(known);
-            self.toast("This control already has an automation clip. It is ready to place in the song.");
-            return;
-        }
-        let owner = params::owner_name(self.project(), &target);
-        let name = format!("{owner} {}", param.name);
-        let bar = self.project().meter.ticks_per_bar();
-        let start = if self.song_mode { (self.tick() / bar as f64).floor() as Tick * bar } else { 0 };
-        let clip = self.edit("Automate", |p| {
-            let id = p.add_automation(&name, target, param.value, bar * 4);
-            let lane = free_lane(p, start, bar * 4);
-            p.add_clip(lane, start, bar * 4, ClipSource::Automation(id))
-        });
-        self.song.selected = [clip].into();
-        self.set_song_mode(true);
-        self.toast(format!("Added an automation clip for {name}"));
-    }
-
     pub fn rename(&mut self, what: &Naming, name: String) {
         let what = what.clone();
         self.edit("Rename", |p| match what {

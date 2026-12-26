@@ -129,6 +129,11 @@ impl App {
         self.notes.shown = Some((self.pattern, self.channel));
     }
 
+    fn look_at_notes(&mut self, from: f64, top: f32) {
+        self.notes.from = from.max(0.0);
+        self.notes.top = top.clamp(10.0, 127.0);
+    }
+
     fn show_notes_at(&mut self, at: Tick) {
         let from = self.notes.from;
         self.show_notes();
@@ -147,7 +152,7 @@ impl App {
     }
 
     pub fn notes_act(&mut self, act: NotesAct) {
-        if !matches!(act, NotesAct::Scroll { .. } | NotesAct::ScrollTo(_) | NotesAct::Zoom { .. }) {
+        if !matches!(act, NotesAct::Scroll { .. } | NotesAct::Look { .. } | NotesAct::ScrollTo(_) | NotesAct::Zoom { .. }) {
             self.focus = Focus::Notes;
         }
         let meter = self.project().meter;
@@ -172,9 +177,9 @@ impl App {
             }
             NotesAct::Audition(key) => self.audition(key),
             NotesAct::Scroll { ticks, keys } => {
-                self.notes.from = (self.notes.from + ticks).max(0.0);
-                self.notes.top = (self.notes.top + keys).clamp(10.0, 127.0);
+                self.look_at_notes(self.notes.from + ticks, self.notes.top + keys);
             }
+            NotesAct::Look { from, top } => self.look_at_notes(from, top),
             NotesAct::ScrollTo(from) => self.notes.from = from.max(0.0),
             NotesAct::Zoom { factor, tick } => {
                 let old = self.notes.scale;

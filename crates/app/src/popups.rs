@@ -8,6 +8,7 @@ use zestloops_model::note_tools::{NoteTool, Property};
 use zestloops_model::{Channel, ChannelId, ClipId, ClipSource, Device, LaneId, ParamTarget, SlotId, Tick, TrackId, TrackSource};
 
 use crate::app::App;
+use crate::automate::Goal;
 use crate::browser::{device_groups, row_button};
 use crate::icons::icon;
 use crate::kit::{SMALL, TEXT, label, text_width};
@@ -574,6 +575,28 @@ impl App {
         items
     }
 
+    fn add_items(&self, place: Option<(LaneId, Tick)>) -> Vec<Item> {
+        let at = self.popup.as_ref().map_or(Point::ORIGIN, |p| p.1);
+        let song = Message::Song;
+        let title = match place {
+            Some((_, start)) => format!("Add at bar {}", self.project().meter_map().bar_number(start as f64) + 1),
+            None => "Add to the song".into(),
+        };
+        let mut items = vec![Item::Title(title), act("curve", "Automation", Message::OpenPopup(Popup::Automate(Goal::Song(place)), at))];
+        match place {
+            Some((lane, start)) => {
+                let (name, _) = self.source_name(self.song.brush);
+                items.push(act("steps", format!("Clip: {name}"), song(SongAct::Add { lane, start })));
+                items.push(act("flag", "Marker", song(SongAct::MarkerAt(start))));
+            }
+            None => {
+                items.push(act("song", "Song track", Message::AddLane));
+                items.push(act("flag", "Marker at the playhead", song(SongAct::AddMarker)));
+            }
+        }
+        items
+    }
+
     fn lane_items(&self, id: LaneId) -> Vec<Item> {
         let Some(lane) = self.project().lanes.iter().find(|l| l.id == id) else { return Vec::new() };
         let what = Naming::Lane(id);
@@ -743,6 +766,7 @@ impl App {
             Popup::AddPart(plays) => self.device_list(*plays, |choice| Message::Patch(PatchAct::Add(choice, *plays))),
             Popup::AddEffect(track) => self.device_list(false, |choice| Message::Effect(*track, choice)),
             Popup::AddChannelEffect(id) => self.device_list(false, |choice| Message::ChannelEffect(*id, choice)),
+            Popup::Automate(goal) => self.param_list(*goal),
             Popup::AddPatternEffect(id) => self.device_list(false, |choice| Message::PatternEffect(*id, choice)),
             other => {
                 let items = match other {
@@ -763,6 +787,7 @@ impl App {
                     Popup::Slot(id) => self.slot_items(*id),
                     Popup::Clip(id) => self.clip_items(*id),
                     Popup::Lane(id) => self.lane_items(*id),
+                    Popup::AddToSong(place) => self.add_items(*place),
                     Popup::Pattern => self.pattern_items(),
                     Popup::AddRoute(id) => self.route_items(*id),
                     Popup::NoteTools => note_tool_items(at),

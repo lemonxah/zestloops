@@ -1,5 +1,6 @@
 pub mod analysis;
 pub mod app;
+pub mod automate;
 pub mod bay;
 pub mod bounce;
 pub mod browser;

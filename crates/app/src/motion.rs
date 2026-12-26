@@ -229,12 +229,17 @@ impl App {
                 let pattern = self.pattern;
                 self.drag_edit("moves", "Edit automation", |p| {
                     let moves = p.pattern_mut(pattern).and_then(|p| p.moves.iter_mut().find(|m| m.id == id));
-                    if let Some(moves) = moves {
-                        Arc::make_mut(moves).points = points;
+                    match moves {
+                        Some(moves) => Arc::make_mut(moves).points = points,
+                        None => _ = p.automation_mut(id).map(|a| a.points = points),
                     }
                 });
             }
             MotionAct::Done => self.history.end_gesture(),
+            MotionAct::Put(goal, target) => self.put(goal, target),
+            MotionAct::Form(id, form) => self.use_form(id, form),
+            MotionAct::Low(id, unit) => self.use_span(id, Some(unit), None),
+            MotionAct::High(id, unit) => self.use_span(id, None, Some(unit)),
             MotionAct::AddMove(target) => {
                 self.show_page(Dock::Motion);
                 if self.current_pattern().moves.iter().any(|m| m.target == target) {

@@ -8,7 +8,7 @@ use crate::app::{App, Focus};
 use crate::message::{Dock, Message, Popup, SongAct};
 
 impl App {
-    fn clip(&self, id: ClipId) -> Option<Clip> {
+    pub fn clip(&self, id: ClipId) -> Option<Clip> {
         self.project().clips.iter().find(|c| c.id == id).copied()
     }
 
@@ -25,7 +25,7 @@ impl App {
     }
 
     pub fn song_act(&mut self, act: SongAct) -> Task<Message> {
-        if !matches!(act, SongAct::Scroll { .. } | SongAct::ScrollTo(_) | SongAct::Zoom { .. }) {
+        if !matches!(act, SongAct::Scroll { .. } | SongAct::Look { .. } | SongAct::ScrollTo(_) | SongAct::ToPlayhead | SongAct::Zoom { .. }) {
             self.focus = Focus::Song;
         }
         match act {
@@ -77,20 +77,22 @@ impl App {
                     None => {}
                 }
             }
-            SongAct::Scroll { ticks, lanes } => {
-                let project = self.project();
-                let last = project.lanes.iter().filter(|l| project.is_lane_shown(l.id)).count() as f32 - 1.0;
-                self.song.from = (self.song.from + ticks).max(0.0);
-                self.song.top = (self.song.top + lanes).clamp(0.0, last.max(0.0));
+            SongAct::Scroll { ticks, lanes } => self.look_at_song(self.song.from + ticks, self.song.top + lanes),
+            SongAct::Look { from, top } => self.look_at_song(from, top),
+            SongAct::ScrollTo(from) => self.look_at_song(from, self.song.top),
+            SongAct::ToPlayhead => {
+                self.song.follows = true;
+                self.song.from = (self.tick() - self.song_seen() * 0.25).max(0.0);
             }
-            SongAct::ScrollTo(from) => self.song.from = from.max(0.0),
             SongAct::Zoom { factor, tick } => {
                 let old = self.song.scale;
                 self.song.scale = (old * factor).clamp(0.0008, 0.6);
                 let ratio = (old / self.song.scale) as f64;
                 self.song.from = (tick - (tick - self.song.from) * ratio).max(0.0);
+                self.song.follows &= self.is_playhead_shown();
             }
             SongAct::Seek(tick) => {
+                self.song.follows = true;
                 self.set_song_mode(true);
                 self.play_from = tick;
                 self.controller.send(Command::Seek(tick));
@@ -132,7 +134,11 @@ impl App {
                         self.sound_clip = Some(id);
                         self.show_page(Dock::Device);
                     }
-                    source => self.song.brush = source,
+                    source => {
+                        self.song.brush = source;
+                        self.song.selected = [id].into();
+                        self.show_page(Dock::Motion);
+                    }
                 }
             }
             SongAct::Menu(id, at) => self.clip_popup(id, at),
@@ -171,6 +177,7 @@ impl App {
             SongAct::RemoveArrangement => self.edit("Remove arrangement", Project::remove_arrangement),
             SongAct::RemoveMarker(tick) => self.edit("Remove marker", |p| p.markers.retain(|m| m.tick != tick)),
             SongAct::LaneMenu(id, at) => self.open_popup(Popup::Lane(id), at),
+            SongAct::AddMenu(lane, start, at) => self.open_popup(Popup::AddToSong(Some((lane, start))), at),
             SongAct::SelectAll => self.song.selected = self.project().clips.iter().map(|c| c.id).collect(),
             SongAct::Delete => {
                 let selected = self.song.selected.clone();
@@ -234,16 +241,32 @@ impl App {
         }
     }
 
-    pub fn follow_playhead(&mut self) {
-        if !self.is_playing() || !self.song_mode || self.launches_alone() {
-            return;
-        }
+    fn look_at_song(&mut self, from: f64, top: f32) {
+        let project = self.project();
+        let last = project.lanes.iter().filter(|l| project.is_lane_shown(l.id)).count() as f32 - 1.0;
+        let from = from.max(0.0);
+        self.song.follows &= from == self.song.from;
+        self.song.from = from;
+        self.song.top = top.clamp(0.0, last.max(0.0));
+    }
+
+    pub fn song_seen(&self) -> f64 {
         let side = if self.browser_open { crate::browser::WIDTH } else { 0.0 };
         let width = self.size.width / self.settings.scale - side - crate::song::HEAD;
-        let seen = (width / self.song.scale) as f64;
-        let tick = self.tick();
-        if tick > self.song.from + seen * 0.95 || tick < self.song.from {
-            self.song.from = (tick - seen * 0.05).max(0.0);
+        (width / self.song.scale) as f64
+    }
+
+    fn is_playhead_shown(&self) -> bool {
+        let from = self.song.from;
+        (from..=from + self.song_seen() * 0.95).contains(&self.tick())
+    }
+
+    pub fn follow_playhead(&mut self) {
+        let is_shown = self.is_playhead_shown();
+        if !self.is_playing() || !self.song_mode || self.launches_alone() {
+            self.song.follows = is_shown;
+        } else if self.song.follows && !is_shown {
+            self.song.from = (self.tick() - self.song_seen() * 0.05).max(0.0);
         }
     }
 }

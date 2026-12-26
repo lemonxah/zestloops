@@ -1,10 +1,11 @@
 use std::path::PathBuf;
+use std::sync::Mutex;
 use std::time::Duration;
 
 use iced::advanced::renderer::Headless;
 use iced::advanced::widget::Tree;
 use iced::advanced::widget::tree::Tag;
-use iced::{Point, Size, mouse};
+use iced::{Element, Point, Size, mouse};
 use iced_runtime::user_interface::{Cache, UserInterface};
 use iced_test::Simulator;
 use zestloops::app::{App, Options};
@@ -19,6 +20,13 @@ use zestloops_engine::live::Taken;
 use zestloops_model::note_tools::{NoteTool, Scale};
 use zestloops_model::{ClipSource, Device, Meter, Note, NoteValue, Order, ParamOwner, Sound, Source};
 
+static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+
+fn drawn<'a>(size: Size, view: Element<'a, Message>) -> Simulator<'a, Message> {
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    Simulator::with_size(iced::Settings::default(), size, view)
+}
+
 fn app() -> App {
     let mut app = App::boot(Options { silent: true, isolated: true, open: None }).0;
     let _ = app.update(Message::Resized(iced::window::Id::unique(), Size::new(1500.0, 920.0)));
@@ -27,7 +35,7 @@ fn app() -> App {
 
 fn shoot(app: &App, name: &str) {
     let Some(folder) = std::env::var_os("ZESTLOOPS_SCREENS").map(PathBuf::from) else { return };
-    let mut ui = Simulator::with_size(iced::Settings::default(), app.size, app.view());
+    let mut ui = drawn(app.size, app.view());
     let path = folder.join(name);
     let backend = std::env::var("ICED_TEST_BACKEND").unwrap_or_else(|_| "wgpu".into());
     let _ = std::fs::remove_file(folder.join(format!("{name}-{backend}.png")));
@@ -105,6 +113,59 @@ fn every_view_can_be_drawn() {
 }
 
 #[test]
+fn a_view_away_from_the_playhead_and_an_automation_clip() {
+    let mut app = app();
+    demo(&mut app);
+    app.edit("markers", |p| [3840, 7680].into_iter().for_each(|tick| p.add_marker(tick)));
+    let clip = app.project().clips.iter().find(|c| matches!(c.source, ClipSource::Automation(_))).unwrap().id;
+    let _ = app.update(Message::Song(SongAct::Open(clip)));
+    let _ = app.update(Message::Song(SongAct::ScrollTo(3360.0)));
+    shoot(&app, "75-playhead-on-the-left");
+    let mut ui = drawn(app.size, app.view());
+    for text in ["Automation in the song", "Synth Volume", "Moves Volume of Synth, now 0.0 dB", "Show Synth"] {
+        assert!(ui.find(text).is_ok(), "{text}");
+    }
+    drop(ui);
+    let _ = app.update(Message::Song(SongAct::Seek(76_800.0)));
+    let _ = app.update(Message::Song(SongAct::ScrollTo(0.0)));
+    shoot(&app, "76-playhead-on-the-right");
+}
+
+#[test]
+fn automation_is_added_with_the_mouse_alone() {
+    let mut app = app();
+    demo(&mut app);
+    app.edit("no automation", |p| (0..p.automations.len()).for_each(|_| p.remove_automation(p.automations[0].id)));
+    let click = |app: &mut App, text: &str| {
+        let mut ui = drawn(app.size, app.view());
+        ui.click(text).unwrap_or_else(|e| panic!("{text}: {e}"));
+        let messages: Vec<_> = ui.into_messages().collect();
+        messages.into_iter().for_each(|m| _ = app.update(m));
+    };
+    let _ = app.update(Message::OpenPopup(Popup::AddToSong(None), Point::new(1300.0, 70.0)));
+    click(&mut app, "Automation");
+    assert!(matches!(app.popup, Some((Popup::Automate(_), at)) if at == Point::new(1300.0, 70.0)));
+    let _ = app.update(Message::PluginSearch("master volume".into()));
+    shoot(&app, "77-what-should-move");
+    click(&mut app, "Volume");
+    assert_eq!((app.dock, app.project().automations.len(), app.popup.is_none()), (Dock::Motion, 1, true));
+    let mut ui = drawn(app.size, app.view());
+    let below = ui.find("Automation in Pattern 1").unwrap().bounds();
+    for x in 0..40 {
+        ui.point_at(Point::new(below.x + x as f32 * 8.0, below.y - 45.0));
+        ui.simulate(iced_test::simulator::click());
+    }
+    let mut forms: Vec<_> = ui.into_messages().filter_map(|m| if let Message::Motion(MotionAct::Form(id, form)) = m { Some((id, form)) } else { None }).collect();
+    forms.dedup();
+    assert_eq!(forms.iter().map(|f| f.1).collect::<Vec<_>>(), zestloops::automate::Form::ALL);
+    let _ = app.update(Message::Motion(MotionAct::Form(forms[4].0, forms[4].1)));
+    shoot(&app, "78-a-wave");
+    for text in ["Lowest", "Highest", "-inf dB"] {
+        assert!(drawn(app.size, app.view()).find(text).is_ok(), "{text}");
+    }
+}
+
+#[test]
 fn no_hover_label_covers_another() {
     let label = Tree::new(zestloops::kit::tip(iced::widget::space::horizontal(), "One")).tag;
     let mut app = app();
@@ -140,7 +201,7 @@ fn a_narrow_window_keeps_everything_in_reach() {
         shoot(&app, name);
     }
     let _ = app.update(Message::Resized(iced::window::Id::unique(), Size::new(760.0, 900.0)));
-    let mut ui = Simulator::with_size(iced::Settings::default(), app.size, app.view());
+    let mut ui = drawn(app.size, app.view());
     for text in ["Song", "BPM", "Rack", "Device"] {
         let bounds = ui.find(text).unwrap().bounds();
         assert!(bounds.x + bounds.width <= 760.0 && bounds.height < 30.0, "{text}: {bounds:?}");
@@ -602,7 +663,7 @@ fn pages_open_in_their_own_windows() {
     };
     let path = folder.join("55-mixer-window");
     let _ = std::fs::remove_file(folder.join("55-mixer-window-tiny-skia.png"));
-    let mut ui = Simulator::with_size(iced::Settings::default(), app.windows.pages[0].size, app.window_view(page.id));
+    let mut ui = drawn(app.windows.pages[0].size, app.window_view(page.id));
     ui.snapshot(&zestloops::theme::iced_theme()).unwrap().matches_image(path).unwrap();
     drop(ui);
     close(app, page.id);
@@ -620,8 +681,10 @@ fn close(mut app: App, page: iced::window::Id) {
 fn drag(app: &mut App, from: &str, to: Point) {
     let start = middle_of(app, from);
     let backend = std::env::var("ICED_TEST_BACKEND").ok();
+    let turn = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
     let renderer = iced::Renderer::new(iced::Font::with_name("Fira Sans"), iced::Pixels(16.0), backend.as_deref());
     let mut renderer = futures::executor::block_on(renderer).unwrap();
+    drop(turn);
     let mut cache = Cache::default();
     let moved = |position| iced::Event::Mouse(mouse::Event::CursorMoved { position });
     let near = Point::new(start.x + 20.0, start.y + 4.0);
@@ -645,7 +708,7 @@ fn drag(app: &mut App, from: &str, to: Point) {
 }
 
 fn middle_of(app: &App, text: &str) -> Point {
-    let mut ui = Simulator::with_size(iced::Settings::default(), app.size, app.view());
+    let mut ui = drawn(app.size, app.view());
     ui.find(text).unwrap().visible_bounds().unwrap().center()
 }
 
@@ -656,7 +719,7 @@ fn the_wheel_moves_the_mixer_sideways() {
     let _ = app.update(Message::Dock(Dock::Mixer));
     let name = app.project().tracks[3].name.clone();
     let at = middle_of(&app, &name);
-    let mut ui = Simulator::with_size(iced::Settings::default(), app.size, app.view());
+    let mut ui = drawn(app.size, app.view());
     ui.point_at(at);
     ui.simulate([iced::Event::Mouse(mouse::Event::WheelScrolled { delta: mouse::ScrollDelta::Lines { x: 0.0, y: -2.0 } })]);
     let now = ui.find(name.as_str()).unwrap().visible_bounds().unwrap().center();
@@ -799,7 +862,7 @@ fn something_can_be_dropped_into_another_window() {
     let count = |app: &App| app.project().tracks.iter().flat_map(|t| &t.slots).count();
     let before = count(&app);
     let over = |app: &App| {
-        let mut ui = Simulator::with_size(iced::Settings::default(), app.windows.pages[0].size, app.window_view(page.id));
+        let mut ui = drawn(app.windows.pages[0].size, app.window_view(page.id));
         let at = ui.find("Kick").unwrap().bounds().center();
         ui.point_at(at);
         ui.simulate([iced::Event::Window(iced::window::Event::RedrawRequested(std::time::Instant::now()))]);
@@ -828,7 +891,7 @@ fn things_in_the_browser_have_tags() {
     let _ = app.update(Message::Submit);
     let _ = app.update(Message::Browser(BrowserAct::Tag("device:fm".into(), "bass".into())));
     let _ = app.update(Message::Browser(BrowserAct::Tag("device:pluck".into(), "strings".into())));
-    let shown = |app: &App, text: &str| Simulator::with_size(iced::Settings::default(), app.size, app.view()).find(text).is_ok();
+    let shown = |app: &App, text: &str| drawn(app.size, app.view()).find(text).is_ok();
     assert!(shown(&app, "bass") && shown(&app, "strings") && shown(&app, "Drum Pads"));
     let _ = app.update(Message::Browser(BrowserAct::ShowTag(Some("bass".into()))));
     assert!(!shown(&app, "Drum Pads"));
@@ -917,7 +980,7 @@ fn patterns_are_named_and_the_rack_tells_song_from_channel() {
     let _ = app.update(Message::Channel(synth));
     let _ = app.update(Message::NumberedPattern(1));
     for (text, wanted) in [("Open notes", vec![Message::OpenNotes(synth)]), ("New pattern", vec![Message::NamePattern])] {
-        let mut ui = Simulator::with_size(iced::Settings::default(), app.size, app.view());
+        let mut ui = drawn(app.size, app.view());
         ui.click(text).unwrap();
         assert_eq!(format!("{:?}", ui.into_messages().collect::<Vec<_>>()), format!("{wanted:?}"));
     }
@@ -925,7 +988,7 @@ fn patterns_are_named_and_the_rack_tells_song_from_channel() {
     let row = middle_of(&app, "Pattern 1");
     let list = Point::new(130.0, 60.0);
     for at in [list, row] {
-        let mut ui = Simulator::with_size(iced::Settings::default(), app.size, app.view());
+        let mut ui = drawn(app.size, app.view());
         ui.point_at(at);
         let _ = ui.simulate([iced::Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Right))]);
         let messages: Vec<_> = ui.into_messages().collect();
@@ -953,7 +1016,7 @@ fn effects_are_reached_from_the_channel_and_the_pattern() {
     let _ = app.update(Message::Dock(Dock::Rack));
     shoot(&app, "32-effects-in-the-rack");
     let on_kick = middle_of(&app, "Flanger");
-    let mut ui = Simulator::with_size(iced::Settings::default(), app.size, app.view());
+    let mut ui = drawn(app.size, app.view());
     ui.point_at(on_kick);
     ui.simulate(iced_test::simulator::click());
     let sent: Vec<Message> = ui.into_messages().collect();
@@ -995,7 +1058,7 @@ fn the_rack_is_scrolled_with_the_wheel_and_its_bar() {
     let _ = app.update(Message::Dock(Dock::Rack));
     let hat = middle_of(&app, "Hat");
     let act = |app: &mut App, at: Point, events: Vec<iced::Event>| {
-        let mut ui = Simulator::with_size(iced::Settings::default(), app.size, app.view());
+        let mut ui = drawn(app.size, app.view());
         ui.point_at(at);
         ui.simulate(events);
         let sent: Vec<Message> = ui.into_messages().collect();

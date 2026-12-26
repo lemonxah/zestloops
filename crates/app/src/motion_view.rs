@@ -4,14 +4,17 @@ use iced::widget::canvas::{self, Frame, Geometry, Path, Stroke};
 use iced::widget::{column, container, row, scrollable, space};
 use iced::{Alignment, Color, Element, Event, Length, Point, Rectangle, Renderer, Size, Theme, Vector, mouse};
 use zestloops_dsp::ParamSpec;
-use zestloops_model::{Automation, ChannelId, Curve, Modulator, NoteValue, ParamOwner, Source, TICKS_PER_STEP, Tick, TrackId, Wave};
+use zestloops_model::{Automation, ChannelId, Clip, ClipSource, Curve, Modulator, NoteValue, ParamOwner, Source, TICKS_PER_STEP, Tick, TrackId, Wave};
 
 use crate::app::App;
+use crate::automate::Goal;
 use crate::device_view::{Named, param_cell};
-use crate::kit::{Presses, SMALL, TEXT, choose, icon_button, label, line, rounded};
-use crate::message::{Message, MotionAct};
+use crate::kit::{Presses, SMALL, TEXT, chip, choose, icon_button, label, line, menu_button, rounded, text_button};
+use crate::message::{Message, MotionAct, Popup, SongAct};
 use crate::params;
 use crate::theme::{self, Look, colors, fade, rgb};
+
+pub const MOTION_LIST: &str = "motion-list";
 
 struct Shape {
     wave: Wave,
@@ -336,28 +339,91 @@ impl App {
         ]
         .align_y(Alignment::Center);
         let curve = canvas::Canvas::new(bends).width(Length::Fill).height(86);
-        container(column![head, curve].spacing(4)).padding(10).width(Length::Fill).style(theme::surface).into()
+        let forms = self.forms_row(automation, rgb(automation.color));
+        container(column![head, curve, forms].spacing(4)).padding(10).width(Length::Fill).style(theme::surface).into()
+    }
+
+    pub fn chosen_automation(&self) -> Option<(Clip, &Arc<Automation>)> {
+        let project = self.project();
+        let chosen = project.clips.iter().filter(|c| self.song.selected.contains(&c.id));
+        chosen.filter_map(|c| if let ClipSource::Automation(id) = c.source { Some((*c, project.automation(id)?)) } else { None }).next()
+    }
+
+    fn clip_row(&self, clip: Clip, automation: &Arc<Automation>) -> Element<'_, Message> {
+        let c = colors();
+        let project = self.project();
+        let owner = params::owner_name(project, &automation.target);
+        let param = params::get(project, &self.controller.plugins, &automation.target);
+        let moves = param.map_or_else(|| "What it moves is missing".into(), |p| format!("Moves {} of {owner}, now {}", p.name, p.text()));
+        let open = match automation.target.owner {
+            ParamOwner::Channel(id) | ParamOwner::ChannelMix(id) => Some(Message::OpenChannel(id)),
+            ParamOwner::Track(id) => Some(Message::ShowTrack(id)),
+            ParamOwner::Slot(id) => Some(Message::OpenSlot(id)),
+            _ => None,
+        };
+        let within = self.tick() - clip.start as f64 + clip.offset as f64;
+        let bends = Bends {
+            automation: automation.clone(),
+            spec: self.automation_spec(automation),
+            length: automation.length().max(clip.offset + clip.length),
+            grid: TICKS_PER_STEP,
+            playhead: (self.song_mode && (clip.start as f64..clip.end() as f64).contains(&self.tick())).then_some(within),
+            color: rgb(automation.color),
+            dots: true,
+        };
+        let head = row![
+            label(automation.name.clone(), TEXT, c.text),
+            label(moves, SMALL, c.muted),
+            space::horizontal(),
+            open.map(|message| text_button(format!("Show {owner}"), Look::Raised, Some(message))),
+            icon_button("wave", "Draw with a formula", Look::Plain, Some(Message::Formula(automation.id))),
+            icon_button(
+                "power",
+                "Switch the clip on or off",
+                if clip.mute { Look::Plain } else { Look::On },
+                Some(Message::Song(SongAct::ToggleMute(clip.id))),
+            ),
+            icon_button("trash", "Remove the clip", Look::Plain, Some(Message::Song(SongAct::Remove(clip.id)))),
+        ]
+        .spacing(10)
+        .align_y(Alignment::Center);
+        let curve = canvas::Canvas::new(bends).width(Length::Fill).height(150);
+        let forms = self.forms_row(automation, rgb(automation.color));
+        container(column![head, curve, forms].spacing(6)).padding(10).width(Length::Fill).style(theme::surface).into()
     }
 
     pub fn motion_view(&self) -> Element<'_, Message> {
         let c = colors();
         let project = self.project();
         let pattern = self.current_pattern();
-        let title = |text: String, hint: &'static str| {
-            row![label(text, 13.0, c.text), label(hint, SMALL, c.muted)].spacing(12).align_y(Alignment::Center)
+        let title = |text: String, goal: Goal, hint: &'static str| {
+            let add = menu_button(chip("plus", "Add"), "", move |at| Message::OpenPopup(Popup::Automate(goal), at));
+            row![label(text, 13.0, c.text), add, label(hint, SMALL, c.muted)].spacing(12).align_y(Alignment::Center)
         };
-        let mut list = column![title("Modulators".into(), "Right-click a knob or fader and choose \"Add a modulator\"")].spacing(8);
+        let mut list = column![].spacing(8);
+        let chosen = self.chosen_automation();
+        list = list.push(title("Automation in the song".into(), Goal::Song(None), match chosen {
+            Some(_) => "Choose a shape, or double-click the curve for a new point. Right-click a point to remove it",
+            None => "Click an automation clip in the song to change it here",
+        }));
+        list = list.extend(chosen.map(|(clip, automation)| self.clip_row(clip, automation)));
+        list = list.push(space::vertical().height(6)).push(title(
+            format!("Automation in {}", pattern.name),
+            Goal::Pattern,
+            "Starts again with every repeat of the pattern",
+        ));
+        for automation in pattern.moves.iter().rev() {
+            list = list.push(self.move_row(automation));
+        }
+        list = list.push(space::vertical().height(6)).push(title(
+            "Modulators".into(),
+            Goal::Modulator,
+            "Move a control with a wave, the level of a track or the notes",
+        ));
         for modulator in &project.modulators {
             list = list.push(self.modulator_row(modulator));
         }
-        list = list.push(space::vertical().height(6)).push(title(
-            format!("Automation in {}", pattern.name),
-            "Right-click a knob and choose \"Automate in this pattern\", or record knob moves in pattern mode",
-        ));
-        for automation in &pattern.moves {
-            list = list.push(self.move_row(automation));
-        }
         let list = container(list).padding(iced::Padding { top: 10.0, right: 14.0, bottom: 14.0, left: 12.0 }).width(Length::Fill);
-        scrollable(list).style(theme::scroll).height(Length::Fill).into()
+        scrollable(list).id(MOTION_LIST).style(theme::scroll).height(Length::Fill).into()
     }
 }

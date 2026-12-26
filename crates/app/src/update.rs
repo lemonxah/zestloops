@@ -9,9 +9,10 @@ use zestloops_link::{BayCommand, BayEvent};
 use zestloops_model::{ClipSource, Project};
 
 use crate::app::{App, Focus, MeterKey};
+use crate::automate::Goal;
 use crate::dialogs::Dialog;
 use crate::files::{blocking, pick_folder};
-use crate::message::{After, BrowserAct, Dock, Message, Naming, Popup, SettingsAct};
+use crate::message::{After, BrowserAct, Dock, Message, MotionAct, Naming, Popup, SettingsAct};
 use crate::settings;
 use crate::theme;
 
@@ -131,7 +132,13 @@ impl App {
                 self.edit("Change group", |p| p.channel_mut(id).map(|c| c.group = group));
             }
             Message::ShowGroup(group) => self.rack_group = group,
-            Message::Motion(act) => self.motion_act(act),
+            Message::Motion(act) => {
+                let is_last = matches!(act, MotionAct::Add(_) | MotionAct::Put(Goal::Modulator, _));
+                self.motion_act(act);
+                if is_last {
+                    return iced::widget::operation::snap_to_end(crate::motion_view::MOTION_LIST);
+                }
+            }
             Message::Launch(act) => return self.launch_act(act),
             Message::Editor(act) => return self.editor_act(act),
             Message::RestartLoudness => self.analyser.restart(),
@@ -183,7 +190,7 @@ impl App {
             }
             Message::Hint(target) => self.hint = Some(target),
             Message::TypeValue(target) => return self.type_value(target),
-            Message::Automate(target) => self.automate(target),
+            Message::Automate(target) => self.automate(target, None),
             Message::OpenPopup(popup, at) => self.open_popup(popup, at),
             Message::ClosePopup => {}
             Message::CloseDialog => {
