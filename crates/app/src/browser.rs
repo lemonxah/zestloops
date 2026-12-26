@@ -5,8 +5,8 @@ use std::sync::{Arc, RwLock};
 use iced::widget::{button, column, container, row, scrollable, space, text_input};
 use iced::{Alignment, Color, Element, Length};
 use zest_host_ipc::CatalogEntry;
-use zeststepper_audio::sample_file;
-use zeststepper_dsp::{DEVICES, DeviceType};
+use zestloops_audio::sample_file;
+use zestloops_dsp::{DEVICES, DeviceType};
 
 use crate::app::App;
 use crate::drag::{Load, grab};
@@ -205,7 +205,7 @@ pub fn list_devices(catalog: &[CatalogEntry]) -> Vec<Listed> {
         .filter(|e| e.is_instrument() || is_effect(e))
         .map(|e| {
             let author = e.author.as_deref().map(author_name).filter(|a| !a.is_empty());
-            let group = if zeststepper_link::is_zestkeys(e) { ZESTKEYS } else { author.unwrap_or("Other plugins") };
+            let group = if zestloops_link::is_zestkeys(e) { ZESTKEYS } else { author.unwrap_or("Other plugins") };
             listed(DeviceChoice::Plugin(e.key.clone()), &e.name, e.key.format.to_uppercase(), group.into(), e.is_instrument())
         })
         .collect();
@@ -493,15 +493,15 @@ impl App {
         let search = self.browser.search.to_lowercase();
         let rows = self.brushes().into_iter().filter(|b| b.1.to_lowercase().contains(&search)).map(|brush| {
             let symbol = match brush.0 {
-                zeststepper_model::ClipSource::Pattern(_) => "steps",
-                zeststepper_model::ClipSource::Audio { .. } => "wave",
-                zeststepper_model::ClipSource::Automation(_) => "curve",
+                zestloops_model::ClipSource::Pattern(_) => "steps",
+                zestloops_model::ClipSource::Audio { .. } => "wave",
+                zestloops_model::ClipSource::Automation(_) => "curve",
             };
             let tint = self.source_name(brush.0).1;
             let body = row_button(symbol, tint, brush.1.clone(), String::new(), self.song.brush == brush.0, Message::Song(SongAct::Brush(brush.0)));
             let body = grab(body, Load::Clip(brush.0), brush.1, None);
             match brush.0 {
-                zeststepper_model::ClipSource::Pattern(id) => press_at(body).right(move |at| Message::PatternMenu(id, at)).into(),
+                zestloops_model::ClipSource::Pattern(id) => press_at(body).right(move |at| Message::PatternMenu(id, at)).into(),
                 _ => body,
             }
         });
@@ -545,7 +545,7 @@ mod tests {
 
     #[test]
     fn folders_open_and_search_finds_files_below_them() {
-        let root = std::env::temp_dir().join(format!("zeststepper-browser-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("zestloops-browser-{}", std::process::id()));
         std::fs::create_dir_all(root.join("Drums/Kicks")).unwrap();
         for name in ["Drums/Kicks/Deep kick.wav", "Drums/snare.flac", "Drums/notes.txt", "Drums/.hidden.wav"] {
             std::fs::write(root.join(name), b"").unwrap();

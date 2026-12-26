@@ -35,7 +35,7 @@ fn window_settings(size: Size, smallest: Size) -> window::Settings {
         size,
         min_size: Some(smallest),
         exit_on_close_request: false,
-        platform_specific: window::settings::PlatformSpecific { application_id: "zeststepper".into(), ..Default::default() },
+        platform_specific: window::settings::PlatformSpecific { application_id: "zestloops".into(), ..Default::default() },
         ..Default::default()
     }
 }

@@ -1,15 +1,15 @@
 use std::io::Write;
 use std::path::PathBuf;
 
-use zeststepper::app::{App, Options};
-use zeststepper::remote;
+use zestloops::app::{App, Options};
+use zestloops::remote;
 
-const HELP: &str = "Usage: zeststepper [--no-audio] [PROJECT]
-       zeststepper do COMMAND
+const HELP: &str = "Usage: zestloops [--no-audio] [PROJECT]
+       zestloops do COMMAND
 
-  PROJECT      a .zeststep project or a .mid file to open
+  PROJECT      a .zestloops project or a .mid file to open
   --no-audio   run without a sound card
-  do COMMAND   send a command to the ZestStepper that is running
+  do COMMAND   send a command to the ZestLoops that is running
   do list      list the commands
   --version    print the version";
 
@@ -37,7 +37,7 @@ fn main() -> iced::Result {
         match argument.as_str() {
             "--no-audio" => options.silent = true,
             "--version" => {
-                println!("zeststepper {}", env!("CARGO_PKG_VERSION"));
+                println!("zestloops {}", env!("CARGO_PKG_VERSION"));
                 return Ok(());
             }
             "--help" | "-h" => {
@@ -58,7 +58,7 @@ fn main() -> iced::Result {
     };
     iced::daemon(boot, App::update, App::window_view)
         .title(App::window_title)
-        .theme(|_: &App, _: iced::window::Id| zeststepper::theme::iced_theme())
+        .theme(|_: &App, _: iced::window::Id| zestloops::theme::iced_theme())
         .subscription(App::subscription)
         .scale_factor(|app, _| app.settings.scale)
         .antialiasing(true)

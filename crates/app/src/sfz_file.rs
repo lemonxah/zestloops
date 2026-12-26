@@ -2,9 +2,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use zeststepper_audio::sample_file;
-use zeststepper_dsp::sfz::{self, Looping};
-use zeststepper_dsp::{Font, Sample};
+use zestloops_audio::sample_file;
+use zestloops_dsp::sfz::{self, Looping};
+use zestloops_dsp::{Font, Sample};
 
 const MARK: &[u8; 8] = b"ZSTSFZ01";
 const LARGEST: u64 = 3 << 30;

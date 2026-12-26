@@ -3,9 +3,9 @@ use std::process::{Command, Stdio};
 use std::sync::Arc;
 
 use iced::Task;
-use zeststepper_audio::encode::installed;
-use zeststepper_dsp::Sample;
-use zeststepper_model::{ClipId, ClipSource, SampleId};
+use zestloops_audio::encode::installed;
+use zestloops_dsp::Sample;
+use zestloops_model::{ClipId, ClipSource, SampleId};
 
 use crate::app::App;
 use crate::bounce::write_sample;

@@ -3,11 +3,11 @@ use std::sync::Arc;
 use iced::widget::canvas::{self, Frame, Geometry, Path, Stroke};
 use iced::widget::{checkbox, column, container, row, scrollable, space, text_input};
 use iced::{Alignment, Color, Element, Length, Point, Rectangle, Renderer, Size, Theme, mouse};
-use zeststepper_dsp::instruments::slicer::FIRST_KEY;
-use zeststepper_dsp::{DeviceKind, ParamSpec, Scale, device, effects};
-use zeststepper_engine::PluginOwner;
-use zeststepper_engine::plugins::PluginStatus;
-use zeststepper_model::{
+use zestloops_dsp::instruments::slicer::FIRST_KEY;
+use zestloops_dsp::{DeviceKind, ParamSpec, Scale, device, effects};
+use zestloops_engine::PluginOwner;
+use zestloops_engine::plugins::PluginStatus;
+use zestloops_model::{
     ChannelId, Device, Note, ParamTarget, SampleId, SlotId, TICKS_PER_QUARTER, Tick, TrackId,
 };
 
@@ -269,7 +269,7 @@ impl App {
             let text = format!("{}: {zones} zones with {sounds} sounds, {} to {}", font.sounds[0].name, key_name(keys.0), key_name(keys.1));
             return label(text, TEXT, c.soft).into();
         }
-        let name = |s: &zeststepper_dsp::font::FontSound| format!("{:03}:{:03}  {}", s.bank, s.program, s.name);
+        let name = |s: &zestloops_dsp::font::FontSound| format!("{:03}:{:03}  {}", s.bank, s.program, s.name);
         let sounds: Vec<Named<usize>> = font.sounds.iter().enumerate().map(|(i, s)| Named(i, name(s))).collect();
         let at = (self.values(owner, kind)[0] as usize).min(sounds.len() - 1);
         let chosen = sounds.get(at).cloned();
@@ -413,7 +413,7 @@ impl App {
         }
         if matches!(kind.id, "soundfont" | "sfz") {
             body = body.push(self.font_view(owner, kind, sample));
-        } else if zeststepper_dsp::takes_sample(kind.id) {
+        } else if zestloops_dsp::takes_sample(kind.id) {
             body = body.push(self.sample_view(owner, kind, sample, color));
         }
         if let (true, PluginOwner::Slot(slot)) = (is_insert(device_), owner) {
@@ -498,7 +498,7 @@ impl App {
         column![container(head).padding([8, 0]), beside, list].spacing(4).padding([0, 12]).into()
     }
 
-    fn inputs_of(&self, plugin: &zeststepper_model::PluginRef) -> Option<u64> {
+    fn inputs_of(&self, plugin: &zestloops_model::PluginRef) -> Option<u64> {
         let entry = self.catalog.iter().find(|e| e.key.format == plugin.format && e.key.uri == plugin.uri)?;
         Some(entry.audio_inputs as u64)
     }

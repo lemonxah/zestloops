@@ -1,9 +1,9 @@
 use iced::widget::canvas::{self, Event, Frame, Geometry, Path, Stroke};
 use iced::widget::{column, container, row, slider, space};
 use iced::{Alignment, Color, Element, Length, Point, Rectangle, Renderer, Size, Theme, keyboard, mouse};
-use zeststepper_dsp::trim::Change;
-use zeststepper_dsp::voice::Tune;
-use zeststepper_model::note_tools::{ROOTS, Scale};
+use zestloops_dsp::trim::Change;
+use zestloops_dsp::voice::Tune;
+use zestloops_model::note_tools::{ROOTS, Scale};
 
 use crate::app::App;
 use crate::device_view::Named;

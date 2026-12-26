@@ -3,10 +3,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use iced::widget::{checkbox, column, container, progress_bar, row, scrollable, slider, space, text_input};
 use iced::{Alignment, Element, Length};
-use zeststepper_audio::Route;
-use zeststepper_audio::Format;
-use zeststepper_engine::shared::AtomicF32;
-use zeststepper_model::ParamTarget;
+use zestloops_audio::Route;
+use zestloops_audio::Format;
+use zestloops_engine::shared::AtomicF32;
+use zestloops_model::ParamTarget;
 
 use crate::app::App;
 use crate::device_view::Named;
@@ -312,7 +312,7 @@ impl App {
     }
 
     fn shared_folders(&self) -> Element<'_, Message> {
-        let shared = zeststepper_link::bay_plugin_folders(&self.bay_files());
+        let shared = zestloops_link::bay_plugin_folders(&self.bay_files());
         let folders: std::collections::BTreeSet<_> = shared.into_values().flatten().collect();
         let line = |f: std::path::PathBuf| label(format!("{} (from ZestBay)", f.display()), SMALL, colors().muted).into();
         column(folders.into_iter().map(line)).spacing(4).into()

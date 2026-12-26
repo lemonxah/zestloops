@@ -6,8 +6,8 @@ use iced::advanced::{Clipboard, Layout, Renderer as _, Shell, Widget, layout, mo
 use iced::{
     Element, Event, Length, Pixels, Point, Rectangle, Renderer, Size, Task, Theme, Vector, alignment, mouse, touch, window,
 };
-use zeststepper_audio::sample_file;
-use zeststepper_model::{ChannelId, ClipSource, TrackId};
+use zestloops_audio::sample_file;
+use zestloops_model::{ChannelId, ClipSource, TrackId};
 
 use crate::app::App;
 use crate::kit::TEXT;

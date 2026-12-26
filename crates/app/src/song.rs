@@ -4,8 +4,8 @@ use std::sync::Arc;
 use iced::widget::canvas::{self, Frame, Geometry, Path, Stroke};
 use iced::widget::{column, container, row, space};
 use iced::{Alignment, Color, Element, Event, Length, Point, Rectangle, Renderer, Size, Task, Theme, Vector, keyboard, mouse};
-use zeststepper_dsp::ParamSpec;
-use zeststepper_model::{
+use zestloops_dsp::ParamSpec;
+use zestloops_model::{
     Automation, AutomationId, Clip, ClipId, ClipSource, Curve, Lane, Marker, MeterMap, Pattern, Sound, TICKS_PER_QUARTER,
     Tick,
 };
@@ -301,7 +301,7 @@ impl Lanes {
                 let value = spec.from_unit(self.unit_at(body, at.y));
                 let mut points = automation.points.clone();
                 let index = points.partition_point(|p| p.tick <= inside);
-                points.insert(index, zeststepper_model::Point { tick: inside, value, curve: Curve::Linear });
+                points.insert(index, zestloops_model::Point { tick: inside, value, curve: Curve::Linear });
                 state.drag = Drag::Point { id: automation.id, clip: view.clip.id, index };
                 return Some(SongAct::Points(automation.id, points));
             }
@@ -998,7 +998,7 @@ impl App {
         match source {
             ClipSource::Pattern(id) => project.pattern(id).map(|p| (p.name.clone(), rgb(p.color))),
             ClipSource::Audio { sample, .. } => {
-                project.sample(sample).map(|s| (s.name.clone(), rgb(zeststepper_model::edit::color(sample.0 as usize))))
+                project.sample(sample).map(|s| (s.name.clone(), rgb(zestloops_model::edit::color(sample.0 as usize))))
             }
             ClipSource::Automation(id) => project.automation(id).map(|a| (a.name.clone(), rgb(a.color))),
         }

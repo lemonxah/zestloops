@@ -2,10 +2,10 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use iced::Task;
-use zeststepper_audio::sample_file;
-use zeststepper_engine::PluginOwner;
-use zeststepper_model::edit::COLORS;
-use zeststepper_model::{
+use zestloops_audio::sample_file;
+use zestloops_engine::PluginOwner;
+use zestloops_model::edit::COLORS;
+use zestloops_model::{
     ChannelId, ClipSource, Device, LaneId, Note, ParamOwner, ParamTarget, Patch, PluginRef, Project, SampleId, SlotId,
     TICKS_PER_QUARTER, TICKS_PER_STEP, Tick,
 };
@@ -65,15 +65,15 @@ pub fn player_of(path: &Path) -> &'static str {
 
 fn plays(kind: &str, player: &str) -> bool {
     let is_font = |kind: &str| matches!(kind, "soundfont" | "sfz");
-    if is_font(player) { kind == player } else { !is_font(kind) && zeststepper_dsp::takes_sample(kind) }
+    if is_font(player) { kind == player } else { !is_font(kind) && zestloops_dsp::takes_sample(kind) }
 }
 
 pub fn put_sample(device: &mut Device, id: SampleId) {
     if let Device::BuiltIn { kind, params, sample } = device {
         *sample = Some(id);
         match kind.as_str() {
-            "convolver" => _ = params.insert("space".into(), zeststepper_dsp::effects::convolver::OWN as f32),
-            "wavetable" => _ = params.insert("table".into(), zeststepper_dsp::instruments::wavetable::OWN as f32),
+            "convolver" => _ = params.insert("space".into(), zestloops_dsp::effects::convolver::OWN as f32),
+            "wavetable" => _ = params.insert("table".into(), zestloops_dsp::instruments::wavetable::OWN as f32),
             _ => {}
         }
     }
@@ -89,7 +89,7 @@ impl App {
     pub fn device_of(&self, choice: &DeviceChoice) -> Option<(String, Device)> {
         match choice {
             DeviceChoice::BuiltIn(kind) => {
-                let name = zeststepper_dsp::device(kind)?.name;
+                let name = zestloops_dsp::device(kind)?.name;
                 Some((name.into(), Device::built_in(kind)))
             }
             DeviceChoice::Plugin(key) => {
@@ -451,7 +451,7 @@ impl App {
         }
     }
 
-    pub fn brush_like(&mut self, id: zeststepper_model::ClipId) {
+    pub fn brush_like(&mut self, id: zestloops_model::ClipId) {
         if let Some(clip) = self.project().clips.iter().find(|c| c.id == id) {
             self.song.brush = clip.source;
         }
@@ -527,7 +527,7 @@ mod tests {
 
     #[test]
     fn typed_values_are_read_in_the_unit_that_is_shown() {
-        let track = |param: &str| params::track(zeststepper_model::TrackId(1), param);
+        let track = |param: &str| params::track(zestloops_model::TrackId(1), param);
         assert_eq!(parse_value(&track("volume"), "", "0 dB"), Some(1.0));
         assert_eq!(parse_value(&track("pan"), "", "50% left"), Some(-0.5));
         assert_eq!(parse_value(&track("width"), "", "150%"), Some(1.5));

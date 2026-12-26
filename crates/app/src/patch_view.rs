@@ -1,10 +1,10 @@
 use iced::widget::canvas::{self, Event, Frame, Geometry, Path, Stroke};
 use iced::widget::{column, container, row, scrollable, space};
 use iced::{Alignment, Color, Element, Length, Point, Rectangle, Renderer, Size, Theme, Vector, keyboard, mouse};
-use zeststepper_engine::controller::PART;
-use zeststepper_engine::PluginOwner;
-use zeststepper_model::patch::{PATCH_IN, PATCH_OUT, part_param, Part, Patch, Wire};
-use zeststepper_model::{Device, ParamOwner, ParamTarget};
+use zestloops_engine::controller::PART;
+use zestloops_engine::PluginOwner;
+use zestloops_model::patch::{PATCH_IN, PATCH_OUT, part_param, Part, Patch, Wire};
+use zestloops_model::{Device, ParamOwner, ParamTarget};
 
 use crate::app::{App, Focus};
 use crate::device_view::param_cell;
@@ -346,7 +346,7 @@ impl App {
 
     pub fn change_patch<R>(&mut self, name: &str, is_drag: bool, change: impl FnOnce(&mut Patch) -> R) -> Option<R> {
         let (owner, _) = self.open_patch()?;
-        let change = |p: &mut zeststepper_model::Project| match owner.device_mut(p) {
+        let change = |p: &mut zestloops_model::Project| match owner.device_mut(p) {
             Some(Device::Patch(patch)) => Some(change(patch)),
             _ => None,
         };
@@ -460,7 +460,7 @@ impl App {
         boxes.push(end(PATCH_OUT, "Out", far));
         boxes.extend(patch.parts.iter().map(|part| {
             let kind = match &part.device {
-                Device::BuiltIn { kind, .. } => zeststepper_dsp::device(kind),
+                Device::BuiltIn { kind, .. } => zestloops_dsp::device(kind),
                 _ => None,
             };
             let is_plugin = matches!(part.device, Device::Plugin(_));

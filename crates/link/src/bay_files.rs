@@ -57,7 +57,7 @@ mod tests {
 
     #[test]
     fn presets_and_folders_of_zestbay_are_read() {
-        let folder = std::env::temp_dir().join(format!("zeststepper-bay-files-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("zestloops-bay-files-{}", std::process::id()));
         assert_eq!(bay_presets(&folder, "urn:a"), []);
         std::fs::create_dir_all(&folder).unwrap();
         let entry = serde_json::json!({ "key_uri": "urn:k", "type_uri": "urn:t", "value": [1, 2], "flags": 1 });

@@ -1,6 +1,6 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use zeststepper_model::ChannelId;
+use zestloops_model::ChannelId;
 
 use crate::app::App;
 

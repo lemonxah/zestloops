@@ -11,7 +11,7 @@ use iced::{
     Alignment, Color, Element, Event, Length, Pixels, Point, Radians, Rectangle, Renderer, Size, Theme, Vector,
     alignment, keyboard, mouse, touch,
 };
-use zeststepper_model::ParamTarget;
+use zestloops_model::ParamTarget;
 
 use crate::icons::icon;
 use crate::message::Message;
@@ -226,7 +226,7 @@ impl canvas::Program<Message> for Control {
             Event::Mouse(mouse::Event::WheelScrolled { delta }) if cursor.is_over(bounds) => {
                 let lines = scroll_lines(delta).1;
                 let spec = &self.param.spec;
-                let coarse = matches!(spec.scale, zeststepper_dsp::Scale::Integer | zeststepper_dsp::Scale::Choice(_));
+                let coarse = matches!(spec.scale, zestloops_dsp::Scale::Integer | zestloops_dsp::Scale::Choice(_));
                 let value = if coarse {
                     spec.clamp(self.param.value + lines.signum())
                 } else if self.shape == Shape::Number {

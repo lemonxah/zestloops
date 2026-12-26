@@ -5442,7 +5442,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "zeststepper"
+name = "zestloops"
 version = "0.1.0"
 dependencies = [
  "env_logger",
@@ -5457,15 +5457,15 @@ dependencies = [
  "serde_json",
  "tokio",
  "zest-host-ipc",
- "zeststepper-audio",
- "zeststepper-dsp",
- "zeststepper-engine",
- "zeststepper-link",
- "zeststepper-model",
+ "zestloops-audio",
+ "zestloops-dsp",
+ "zestloops-engine",
+ "zestloops-link",
+ "zestloops-model",
 ]
 
 [[package]]
-name = "zeststepper-audio"
+name = "zestloops-audio"
 version = "0.1.0"
 dependencies = [
  "hound",
@@ -5479,14 +5479,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "zeststepper-dsp"
+name = "zestloops-dsp"
 version = "0.1.0"
 dependencies = [
  "rustysynth",
 ]
 
 [[package]]
-name = "zeststepper-engine"
+name = "zestloops-engine"
 version = "0.1.0"
 dependencies = [
  "libc",
@@ -5494,12 +5494,12 @@ dependencies = [
  "rtrb",
  "serde_json",
  "zest-host-ipc",
- "zeststepper-dsp",
- "zeststepper-model",
+ "zestloops-dsp",
+ "zestloops-model",
 ]
 
 [[package]]
-name = "zeststepper-link"
+name = "zestloops-link"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
@@ -5510,7 +5510,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "zeststepper-model"
+name = "zestloops-model"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
@@ -5522,17 +5522,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "zeststepper-plugin-host"
+name = "zestloops-plugin-host"
 version = "0.1.0"
 dependencies = [
  "env_logger",
  "serde_json",
  "zest-host",
  "zest-host-ipc",
- "zeststepper-dsp",
- "zeststepper-engine",
- "zeststepper-link",
- "zeststepper-model",
+ "zestloops-dsp",
+ "zestloops-engine",
+ "zestloops-link",
+ "zestloops-model",
 ]
 
 [[package]]

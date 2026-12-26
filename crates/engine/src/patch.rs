@@ -1,7 +1,7 @@
 use zest_host_ipc::TimeInfo;
-use zeststepper_dsp::common::{Smooth, pan_gains};
-use zeststepper_dsp::{Context, NoteOn};
-use zeststepper_model::patch::{PATCH_IN, PATCH_OUT, PartMix, Patch, Wire};
+use zestloops_dsp::common::{Smooth, pan_gains};
+use zestloops_dsp::{Context, NoteOn};
+use zestloops_model::patch::{PATCH_IN, PATCH_OUT, PartMix, Patch, Wire};
 
 use crate::graph::{EffectNode, InstrumentNode, SlotNode, Stereo, StereoDelay, stereo};
 use crate::plugins::PluginDevice;
@@ -276,7 +276,7 @@ impl PatchNode {
         }
     }
 
-    pub fn take_midi(&mut self, to: &mut dyn FnMut(zeststepper_dsp::MidiEvent)) {
+    pub fn take_midi(&mut self, to: &mut dyn FnMut(zestloops_dsp::MidiEvent)) {
         for part in &mut self.parts {
             if let PartDevice::Plays(InstrumentNode::BuiltIn(device)) = &mut part.device {
                 device.take_midi(to);
@@ -284,7 +284,7 @@ impl PatchNode {
         }
     }
 
-    pub fn close_midi(&mut self, to: &mut dyn FnMut(zeststepper_dsp::MidiEvent)) {
+    pub fn close_midi(&mut self, to: &mut dyn FnMut(zestloops_dsp::MidiEvent)) {
         for part in &mut self.parts {
             if let PartDevice::Plays(InstrumentNode::BuiltIn(device)) = &mut part.device {
                 device.reset();

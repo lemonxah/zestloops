@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use iced::Task;
-use zeststepper_model::{Clip, ClipId, ClipSource, LaneId, Project, Tick};
+use zestloops_model::{Clip, ClipId, ClipSource, LaneId, Project, Tick};
 
 use crate::app::App;
 use crate::message::{LaunchAct, Message, Snap};
@@ -140,7 +140,7 @@ impl App {
         let task = if self.is_playing() { self.stop() } else { Task::none() };
         self.launches.on = true;
         self.song_mode = true;
-        self.controller.send(zeststepper_engine::engine::Message::Seek(0.0));
+        self.controller.send(zestloops_engine::engine::Message::Seek(0.0));
         self.controller.shared.tick.store(0.0);
         task
     }

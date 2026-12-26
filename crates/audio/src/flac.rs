@@ -301,7 +301,7 @@ mod tests {
     use super::*;
 
     fn round_trip(name: &str, left: &[f32], right: &[f32], width: u32) -> u64 {
-        let path = std::env::temp_dir().join(format!("zeststepper-{}-{name}.flac", std::process::id()));
+        let path = std::env::temp_dir().join(format!("zestloops-{}-{name}.flac", std::process::id()));
         let mut file = FlacFile::create(&path, 48_000, width).unwrap();
         left.chunks(1000).zip(right.chunks(1000)).for_each(|(l, r)| file.write(l, r).unwrap());
         file.finish().unwrap();

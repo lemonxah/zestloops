@@ -3,10 +3,10 @@ use std::path::PathBuf;
 
 use iced::widget::{button, column, container, row, scrollable, space};
 use iced::{Alignment, Color, Element, Length, Task, Theme, mouse};
-use zeststepper_audio::sample_file;
-use zeststepper_engine::PluginOwner;
-use zeststepper_model::patch::{Part, Patch};
-use zeststepper_model::{Device, SampleId};
+use zestloops_audio::sample_file;
+use zestloops_engine::PluginOwner;
+use zestloops_model::patch::{Part, Patch};
+use zestloops_model::{Device, SampleId};
 
 use crate::app::App;
 use crate::drag::Spot;

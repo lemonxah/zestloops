@@ -1,7 +1,7 @@
 use iced::keyboard::key::{Code, Named, Physical};
 use iced::keyboard::{self, Key, Modifiers};
 use iced::{Event, Task, event, window};
-use zeststepper_model::note_tools::NoteTool;
+use zestloops_model::note_tools::NoteTool;
 
 use crate::dialogs::Dialog;
 use crate::app::{App, Focus};

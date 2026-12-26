@@ -3,9 +3,9 @@ use std::cell::Cell;
 use std::sync::Arc;
 use std::sync::atomic::Ordering::Relaxed;
 
-use zeststepper_dsp::Sample;
-use zeststepper_model::patch::{PATCH_IN, PATCH_OUT, Patch};
-use zeststepper_model::{
+use zestloops_dsp::Sample;
+use zestloops_model::patch::{PATCH_IN, PATCH_OUT, Patch};
+use zestloops_model::{
     Arp, ChannelId, ClipSource, Device, Echo, Meter, MeterChange, Note, NoteValue, Order, ParamOwner, ParamTarget, Project, Sound,
     Source, TICKS_PER_STEP, TrackId, Wave, Zone,
 };
@@ -65,7 +65,7 @@ impl Bench {
         Self { project: Project::empty(), samples: SampleBank::new() }
     }
 
-    fn sample(&mut self, name: &str, data: Vec<f32>) -> zeststepper_model::SampleId {
+    fn sample(&mut self, name: &str, data: Vec<f32>) -> zestloops_model::SampleId {
         let id = self.project.add_sample(name.into());
         self.samples.insert(id, Arc::new(Sample::mono(data, RATE)));
         id
@@ -579,7 +579,7 @@ fn the_audio_callback_never_allocates() {
         bench.steps(*channel, &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
     }
     let tracks: Vec<TrackId> = bench.project.tracks.iter().map(|t| t.id).collect();
-    for (i, kind) in zeststepper_dsp::DEVICES.iter().filter(|d| d.kind == zeststepper_dsp::DeviceType::Effect).enumerate() {
+    for (i, kind) in zestloops_dsp::DEVICES.iter().filter(|d| d.kind == zestloops_dsp::DeviceType::Effect).enumerate() {
         bench.project.add_effect(tracks[i % tracks.len()], Device::built_in(kind.id)).unwrap();
     }
     let limited: Vec<_> = bench.project.tracks.iter().flat_map(|t| &t.slots).map(|s| s.id).step_by(3).collect();
@@ -588,8 +588,8 @@ fn the_audio_callback_never_allocates() {
     let tone = bench.sample("tone", vec![0.5; 4800]);
     let font = bench.project.add_sample("tone.sf2".into());
     let file = include_bytes!("../../dsp/tests/tone.sf2");
-    bench.samples.insert(font, Arc::new(Sample::font(zeststepper_dsp::Font::read(file).unwrap())));
-    for kind in zeststepper_dsp::DEVICES.iter().filter(|d| d.kind == zeststepper_dsp::DeviceType::Instrument) {
+    bench.samples.insert(font, Arc::new(Sample::font(zestloops_dsp::Font::read(file).unwrap())));
+    for kind in zestloops_dsp::DEVICES.iter().filter(|d| d.kind == zestloops_dsp::DeviceType::Instrument) {
         let sample = Some(if kind.id == "soundfont" { font } else { tone });
         let device = Device::BuiltIn { kind: kind.id.into(), params: Default::default(), sample };
         let id = bench.project.add_channel(kind.name, device);
@@ -608,7 +608,7 @@ fn the_audio_callback_never_allocates() {
     for kind in ["limiter", "compressor"] {
         let id = patch.add(Device::built_in(kind), false, (0.0, 0.0)).unwrap();
         patch.insert(id, wire(2, PATCH_OUT));
-        patch.connect(zeststepper_model::Wire { from: 3, to: id, key: true });
+        patch.connect(zestloops_model::Wire { from: 3, to: id, key: true });
     }
     let id = bench.project.add_channel("Patch", Device::Patch(patch));
     bench.steps(id, &[0, 2, 4, 6, 8, 10, 12, 14]);
@@ -640,7 +640,7 @@ fn the_audio_callback_never_allocates() {
     assert_eq!(watch(&mut running), 0);
 }
 
-fn two_patterns(bench: &mut Bench, channel: ChannelId) -> [zeststepper_model::PatternId; 2] {
+fn two_patterns(bench: &mut Bench, channel: ChannelId) -> [zestloops_model::PatternId; 2] {
     let first = bench.project.patterns[0].id;
     bench.steps(channel, &[0]);
     let second = bench.project.clone_pattern(first).unwrap();
@@ -758,7 +758,7 @@ fn a_render_is_the_same_every_time() {
 #[test]
 fn a_missing_plugin_host_is_an_error_and_not_a_crash() {
     let mut bench = Bench::new();
-    let plugin = zeststepper_model::PluginRef {
+    let plugin = zestloops_model::PluginRef {
         format: "CLAP".into(),
         uri: "none".into(),
         name: "None".into(),
@@ -1076,8 +1076,8 @@ fn stems_stay_in_line_when_another_track_is_late() {
     assert_eq!(hits(&stem)[0], STEP);
 }
 
-fn wire(from: u32, to: u32) -> zeststepper_model::Wire {
-    zeststepper_model::Wire { from, to, key: false }
+fn wire(from: u32, to: u32) -> zestloops_model::Wire {
+    zestloops_model::Wire { from, to, key: false }
 }
 
 #[test]
@@ -1234,12 +1234,12 @@ fn busy() -> Bench {
     }
     tracks.extend(&first[1..]);
     let pattern = bench.project.patterns[0].id;
-    let kinds = |wanted| zeststepper_dsp::DEVICES.iter().filter(move |d| d.kind == wanted);
-    for (i, kind) in kinds(zeststepper_dsp::DeviceType::Effect).enumerate() {
+    let kinds = |wanted| zestloops_dsp::DEVICES.iter().filter(move |d| d.kind == wanted);
+    for (i, kind) in kinds(zestloops_dsp::DeviceType::Effect).enumerate() {
         let slot = bench.project.add_effect(tracks[i % tracks.len()], Device::built_in(kind.id)).unwrap();
         bench.project.set_sidechain(slot, Some(tracks[(i + 7) % tracks.len()]));
     }
-    for (i, kind) in kinds(zeststepper_dsp::DeviceType::Instrument).filter(|d| d.id != "soundfont" && d.id != "sfz").enumerate() {
+    for (i, kind) in kinds(zestloops_dsp::DeviceType::Instrument).filter(|d| d.id != "soundfont" && d.id != "sfz").enumerate() {
         let id = bench.project.add_channel(kind.name, Device::BuiltIn { kind: kind.id.into(), params: Default::default(), sample: Some(tone) });
         bench.steps(id, &[i % 16, (i * 3) % 16, (i * 7 + 2) % 16]);
         let channel = bench.project.channel_mut(id).unwrap();

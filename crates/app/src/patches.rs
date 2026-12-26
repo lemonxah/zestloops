@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
-use zeststepper_model::patch::{PATCH_IN, PATCH_OUT, Part, Patch, Wire};
-use zeststepper_model::{Device, Project, SampleId};
+use zestloops_model::patch::{PATCH_IN, PATCH_OUT, Part, Patch, Wire};
+use zestloops_model::{Device, Project, SampleId};
 
 #[derive(Serialize, Deserialize)]
 pub struct SavedPatch {
@@ -31,9 +31,9 @@ struct Maker(Patch);
 
 impl Maker {
     fn part(&mut self, kind: &'static str, preset: &str, at: (f32, f32)) -> u32 {
-        let kind = zeststepper_dsp::device(kind).expect("a device of this program");
-        let plays = kind.kind == zeststepper_dsp::DeviceType::Instrument;
-        let values = zeststepper_dsp::presets(kind.id).iter().find(|p| p.name == preset).map_or(&[][..], |p| p.values);
+        let kind = zestloops_dsp::device(kind).expect("a device of this program");
+        let plays = kind.kind == zestloops_dsp::DeviceType::Instrument;
+        let values = zestloops_dsp::presets(kind.id).iter().find(|p| p.name == preset).map_or(&[][..], |p| p.values);
         let params = values.iter().map(|(id, value)| (id.to_string(), *value)).collect();
         let device = Device::BuiltIn { kind: kind.id.into(), params, sample: None };
         let id = self.0.add(device, plays, at).expect("room in the patch");

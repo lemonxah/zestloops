@@ -6,7 +6,7 @@ build:
 
 [doc('Run the release build')]
 run *arguments: build
-    target/release/zeststepper {{arguments}}
+    target/release/zestloops {{arguments}}
 
 [doc('Run all tests')]
 test:
@@ -29,17 +29,17 @@ install: build
 
 [doc('Copy the built files, for packages: just root=/tmp/package copy')]
 copy:
-    install -Dm755 target/release/zeststepper {{quote(root)}}/usr/bin/zeststepper
-    install -Dm755 target/release/zeststepper-plugin-host {{quote(root)}}/usr/lib/zeststepper/zeststepper-plugin-host
-    install -Dm644 dist/zeststepper.desktop {{quote(root)}}/usr/share/applications/zeststepper.desktop
-    install -Dm644 dist/zeststepper.xml {{quote(root)}}/usr/share/mime/packages/zeststepper.xml
-    install -Dm644 images/zeststepper.svg {{quote(root)}}/usr/share/icons/hicolor/scalable/apps/zeststepper.svg
-    install -Dm644 images/zeststepper.svg {{quote(root)}}/usr/share/icons/hicolor/scalable/mimetypes/application-x-zeststepper.svg
-    install -Dm644 LICENSE {{quote(root)}}/usr/share/licenses/zeststepper/LICENSE
-    install -Dm644 crates/plugin-host/LICENSE {{quote(root)}}/usr/share/licenses/zeststepper/LICENSE-plugin-host
+    install -Dm755 target/release/zestloops {{quote(root)}}/usr/bin/zestloops
+    install -Dm755 target/release/zestloops-plugin-host {{quote(root)}}/usr/lib/zestloops/zestloops-plugin-host
+    install -Dm644 dist/zestloops.desktop {{quote(root)}}/usr/share/applications/zestloops.desktop
+    install -Dm644 dist/zestloops.xml {{quote(root)}}/usr/share/mime/packages/zestloops.xml
+    install -Dm644 images/zestloops.svg {{quote(root)}}/usr/share/icons/hicolor/scalable/apps/zestloops.svg
+    install -Dm644 images/zestloops.svg {{quote(root)}}/usr/share/icons/hicolor/scalable/mimetypes/application-x-zestloops.svg
+    install -Dm644 LICENSE {{quote(root)}}/usr/share/licenses/zestloops/LICENSE
+    install -Dm644 crates/plugin-host/LICENSE {{quote(root)}}/usr/share/licenses/zestloops/LICENSE-plugin-host
 
 [doc('Remove the installed files')]
 uninstall:
-    sudo rm -f /usr/bin/zeststepper /usr/share/applications/zeststepper.desktop /usr/share/mime/packages/zeststepper.xml
-    sudo rm -f /usr/share/icons/hicolor/scalable/apps/zeststepper.svg /usr/share/icons/hicolor/scalable/mimetypes/application-x-zeststepper.svg
-    sudo rm -rf /usr/lib/zeststepper /usr/share/licenses/zeststepper
+    sudo rm -f /usr/bin/zestloops /usr/share/applications/zestloops.desktop /usr/share/mime/packages/zestloops.xml
+    sudo rm -f /usr/share/icons/hicolor/scalable/apps/zestloops.svg /usr/share/icons/hicolor/scalable/mimetypes/application-x-zestloops.svg
+    sudo rm -rf /usr/lib/zestloops /usr/share/licenses/zestloops

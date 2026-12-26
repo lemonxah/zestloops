@@ -90,6 +90,6 @@ fn every_dependency_may_be_used() {
         let bad: Vec<_> = needed.iter().map(|id| known[id]).filter(|(_, l)| !is_allowed(l, &allowed)).collect();
         assert!(bad.is_empty(), "{program} cannot use {bad:?}");
     };
-    check("zeststepper", &[OWN]);
-    check("zeststepper-plugin-host", &[]);
+    check("zestloops", &[OWN]);
+    check("zestloops-plugin-host", &[]);
 }

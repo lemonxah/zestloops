@@ -3,11 +3,11 @@ use std::sync::Arc;
 
 use iced::{Point, Size, keyboard, window};
 use zest_host_ipc::PluginKey;
-use zeststepper_audio::{Format, Route};
-use zeststepper_dsp::Sample;
-use zeststepper_engine::{PluginOwner, StretchKey};
-use zeststepper_model::note_tools::{NoteTool, Property, Scale};
-use zeststepper_model::{
+use zestloops_audio::{Format, Route};
+use zestloops_dsp::Sample;
+use zestloops_engine::{PluginOwner, StretchKey};
+use zestloops_model::note_tools::{NoteTool, Property, Scale};
+use zestloops_model::{
     AutomationId, ChannelId, Clip, ClipId, ClipSource, LaneId, Meter, ModulatorId, Note, ParamTarget, PatternId, Project,
     SampleId, SlotId, Source, Tick, TrackId, TrackSource, Wire,
 };
@@ -213,7 +213,7 @@ pub enum SongAct {
     Zoom { factor: f32, tick: f64 },
     Seek(f64),
     Loop(Option<(Tick, Tick)>),
-    Points(AutomationId, Vec<zeststepper_model::Point>),
+    Points(AutomationId, Vec<zestloops_model::Point>),
     Snap(Snap),
     Tool(Tool),
     Brush(ClipSource),
@@ -407,7 +407,7 @@ pub enum EditorAct {
     Page(Page),
     Look(f64, f64),
     Select(usize, usize),
-    Change(zeststepper_dsp::trim::Change),
+    Change(zestloops_dsp::trim::Change),
     Gain(f32),
     Copy,
     Cut,
@@ -415,15 +415,15 @@ pub enum EditorAct {
     Undo,
     Redo,
     Play,
-    Played(std::sync::Arc<zeststepper_dsp::Sample>),
+    Played(std::sync::Arc<zestloops_dsp::Sample>),
     Stop,
-    Found(zeststepper_dsp::voice::Tune),
+    Found(zestloops_dsp::voice::Tune),
     Tune(usize, Option<f32>),
     Steady(f32),
     FitScale,
     Apply,
     Split(bool),
-    Parted(std::sync::Arc<zeststepper_dsp::Sample>),
+    Parted(std::sync::Arc<zestloops_dsp::Sample>),
     WriteNotes,
     Keep(Keep),
     Kept(Keep, Result<PathBuf, String>),
@@ -435,7 +435,7 @@ pub enum MotionAct {
     Remove(ModulatorId),
     Toggle(ModulatorId),
     Source(ModulatorId, Source),
-    Points(AutomationId, Vec<zeststepper_model::Point>),
+    Points(AutomationId, Vec<zestloops_model::Point>),
     Done,
     AddMove(ParamTarget),
     RemoveMove(AutomationId),
@@ -548,8 +548,8 @@ pub enum Message {
     SaveAs,
     SaveTo(Option<PathBuf>),
     Saved(PathBuf, Result<u64, String>),
-    OpenedCopy(PathBuf, Result<Box<(Project, zeststepper_model::file::SampleData)>, String>),
-    Opened(PathBuf, Result<Box<(Project, zeststepper_model::file::SampleData)>, String>),
+    OpenedCopy(PathBuf, Result<Box<(Project, zestloops_model::file::SampleData)>, String>),
+    Opened(PathBuf, Result<Box<(Project, zestloops_model::file::SampleData)>, String>),
     Discard(After),
     SaveThen(After),
     ShowExport,
@@ -567,10 +567,10 @@ pub enum Message {
     ExportSong,
     ExportSongTo(Option<PathBuf>),
     SongExported(Result<String, String>),
-    SongImported(PathBuf, Result<Box<zeststepper_model::dawproject::Imported>, String>),
+    SongImported(PathBuf, Result<Box<zestloops_model::dawproject::Imported>, String>),
     ExportMidiTo(Option<PathBuf>),
     SampleLoaded(Result<Loaded, (SampleId, String)>),
-    PreviewLoaded(Result<std::sync::Arc<zeststepper_dsp::Sample>, String>),
+    PreviewLoaded(Result<std::sync::Arc<zestloops_dsp::Sample>, String>),
     Settings(SettingsAct),
     FolderPicked(Option<PathBuf>, bool),
     Rename(Naming),

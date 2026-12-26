@@ -6,7 +6,7 @@ use std::sync::{Arc, OnceLock};
 use std::thread::{JoinHandle, Thread};
 use std::time::{Duration, Instant};
 
-use zeststepper_dsp::common::flush_denormals;
+use zestloops_dsp::common::flush_denormals;
 
 const TASKS: usize = 2048;
 const SPINS: u32 = 300;

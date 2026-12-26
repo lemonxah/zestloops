@@ -11,7 +11,7 @@ use crate::project::Device;
 pub const EXTENSION: &str = "dawproject";
 const PROJECT: &str = "project.xml";
 const METADATA: &str = "metadata.xml";
-const OWN: &str = "zeststepper:";
+const OWN: &str = "zestloops:";
 
 #[derive(serde::Serialize, serde::Deserialize)]
 struct OwnState {

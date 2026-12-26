@@ -6,8 +6,8 @@ use iced::widget::canvas::{self, Frame, Geometry};
 use iced::widget::{button, column, container, row, scrollable, space};
 use iced::keyboard::{self, Modifiers};
 use iced::{Alignment, Color, Element, Event, Length, Point, Rectangle, Renderer, Size, Theme, Vector, mouse};
-use zeststepper_model::note_tools::Property;
-use zeststepper_model::{Channel, ChannelId, Pattern, TICKS_PER_STEP};
+use zestloops_model::note_tools::Property;
+use zestloops_model::{Channel, ChannelId, Pattern, TICKS_PER_STEP};
 
 use crate::app::{App, MeterKey};
 use crate::drag::Spot;
@@ -371,7 +371,7 @@ impl App {
             counts.sort_unstable();
         }
         let counts: Vec<StepCount> = counts.into_iter().map(StepCount).collect();
-        let swing = params::target(zeststepper_model::ParamOwner::Project, "swing");
+        let swing = params::target(zestloops_model::ParamOwner::Project, "swing");
         let swing_knob: Element<Message> = match params::get(project, &self.controller.plugins, &swing) {
             Some(param) => knob(swing, param, 22.0, c.accent),
             None => space::horizontal().into(),

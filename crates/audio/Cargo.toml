@@ -1,5 +1,5 @@
 [package]
-name = "zeststepper-audio"
+name = "zestloops-audio"
 description = "Sound card access, sample files and WAV export"
 version.workspace = true
 edition.workspace = true

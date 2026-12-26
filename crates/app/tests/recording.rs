@@ -3,11 +3,11 @@ use std::time::Duration;
 
 use iced::Size;
 use iced_test::Simulator;
-use zeststepper::app::{App, Options};
-use zeststepper::message::{Dock, Message, SettingsAct, SongAct};
-use zeststepper::record::{AtEnd, Begins};
-use zeststepper_engine::live::Taken;
-use zeststepper_model::{ChannelId, ClipSource, Note};
+use zestloops::app::{App, Options};
+use zestloops::message::{Dock, Message, SettingsAct, SongAct};
+use zestloops::record::{AtEnd, Begins};
+use zestloops_engine::live::Taken;
+use zestloops_model::{ChannelId, ClipSource, Note};
 
 fn app(begins: Begins, at_end: AtEnd) -> (App, ChannelId) {
     let mut app = App::boot(Options { silent: true, isolated: true, open: None }).0;
@@ -167,11 +167,11 @@ fn a_recording_without_notes_says_so() {
 }
 
 fn shoot(app: &App, name: &str) {
-    let Some(folder) = std::env::var_os("ZESTSTEPPER_SCREENS").map(PathBuf::from) else { return };
+    let Some(folder) = std::env::var_os("ZESTLOOPS_SCREENS").map(PathBuf::from) else { return };
     let mut ui = Simulator::with_size(iced::Settings::default(), app.size, app.view());
     let backend = std::env::var("ICED_TEST_BACKEND").unwrap_or_else(|_| "wgpu".into());
     let _ = std::fs::remove_file(folder.join(format!("{name}-{backend}.png")));
-    ui.snapshot(&zeststepper::theme::iced_theme()).unwrap().matches_image(folder.join(name)).unwrap();
+    ui.snapshot(&zestloops::theme::iced_theme()).unwrap().matches_image(folder.join(name)).unwrap();
 }
 
 #[test]

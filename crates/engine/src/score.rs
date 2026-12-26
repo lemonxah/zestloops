@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use zeststepper_dsp::{Feel, ParamSpec, Sample};
-use zeststepper_model::automation::{Curve, Point};
-use zeststepper_model::play::Heard;
-use zeststepper_model::{
+use zestloops_dsp::{Feel, ParamSpec, Sample};
+use zestloops_model::automation::{Curve, Point};
+use zestloops_model::play::Heard;
+use zestloops_model::{
     Arp, Automation, ChannelId, Clip, ClipSource, Echo, EffectSlot, LaneId, MeterMap, NoteValue, ParamOwner, PatternId, Project, SlotId, Source, Zone,
     TICKS_PER_QUARTER, TICKS_PER_STEP, TempoMap, Wave,
 };
@@ -175,9 +175,9 @@ impl Default for Score {
 
 pub struct Resolver<'a> {
     pub channels: &'a HashMap<ChannelId, u32>,
-    pub track: &'a dyn Fn(zeststepper_model::TrackId) -> Option<u32>,
-    pub param: &'a dyn Fn(&zeststepper_model::ParamTarget) -> Option<(ParamRef, f32)>,
-    pub spec: &'a dyn Fn(&zeststepper_model::ParamTarget) -> Option<ParamSpec>,
+    pub track: &'a dyn Fn(zestloops_model::TrackId) -> Option<u32>,
+    pub param: &'a dyn Fn(&zestloops_model::ParamTarget) -> Option<(ParamRef, f32)>,
+    pub spec: &'a dyn Fn(&zestloops_model::ParamTarget) -> Option<ParamSpec>,
     pub gate: &'a dyn Fn(SlotId) -> Option<(u32, u32)>,
     pub samples: &'a SampleBank,
 }

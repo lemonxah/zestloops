@@ -15,12 +15,12 @@ pub fn commands() -> impl Iterator<Item = (&'static str, &'static str)> {
 
 pub fn socket() -> PathBuf {
     let folder = std::env::var_os("XDG_RUNTIME_DIR").filter(|f| !f.is_empty()).map(PathBuf::from);
-    folder.unwrap_or_else(std::env::temp_dir).join("zeststepper.sock")
+    folder.unwrap_or_else(std::env::temp_dir).join("zestloops.sock")
 }
 
 pub fn listen(path: &Path) -> Option<Receiver<String>> {
     if UnixStream::connect(path).is_ok() {
-        log::info!("Another ZestStepper answers remote commands");
+        log::info!("Another ZestLoops answers remote commands");
         return None;
     }
     let _ = std::fs::remove_file(path);
@@ -46,14 +46,14 @@ pub fn listen(path: &Path) -> Option<Receiver<String>> {
 }
 
 pub fn ask(path: &Path, command: &str) -> Result<(), String> {
-    let stream = UnixStream::connect(path).map_err(|_| "ZestStepper is not running".to_string())?;
+    let stream = UnixStream::connect(path).map_err(|_| "ZestLoops is not running".to_string())?;
     let _ = stream.set_read_timeout(Some(WAIT));
     writeln!(&stream, "{command}").map_err(|e| e.to_string())?;
     let mut answer = String::new();
     BufReader::new(&stream).read_line(&mut answer).map_err(|e| e.to_string())?;
     match answer.trim() {
         "ok" => Ok(()),
-        "" => Err("ZestStepper gave no answer".into()),
+        "" => Err("ZestLoops gave no answer".into()),
         other => Err(other.into()),
     }
 }
@@ -64,8 +64,8 @@ mod tests {
 
     #[test]
     fn known_commands_arrive_and_others_are_refused() {
-        let path = std::env::temp_dir().join(format!("zeststepper-remote-{}.sock", std::process::id()));
-        assert_eq!(ask(&path, "play"), Err("ZestStepper is not running".into()));
+        let path = std::env::temp_dir().join(format!("zestloops-remote-{}.sock", std::process::id()));
+        assert_eq!(ask(&path, "play"), Err("ZestLoops is not running".into()));
         let wanted = listen(&path).unwrap();
         assert!(listen(&path).is_none());
         assert_eq!(ask(&path, "next_pattern"), Ok(()));

@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use iced::widget::{button, column, container, mouse_area, row, scrollable, slider, space, text_editor, text_input};
 use iced::{Alignment, Element, Font, Length, Task};
-use zeststepper_model::Note;
+use zestloops_model::Note;
 
 use crate::app::App;
 use crate::dialogs::{Dialog, frame};

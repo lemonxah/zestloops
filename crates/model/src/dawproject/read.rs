@@ -805,7 +805,7 @@ pub fn read(path: &Path) -> Result<Imported, FileError> {
         document: &document,
         zip,
         path,
-        is_own: child(root, "Application").and_then(|a| a.attribute("name")) == Some("ZestStepper"),
+        is_own: child(root, "Application").and_then(|a| a.attribute("name")) == Some("ZestLoops"),
         project,
         samples: SampleData::new(),
         channels: HashMap::new(),

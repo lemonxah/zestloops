@@ -481,7 +481,7 @@ impl Writer<'_> {
     fn project(&mut self) {
         let project = self.project;
         self.xml.open("Project", &[("version", &"1.0")]);
-        self.xml.empty("Application", &[("name", &"ZestStepper"), ("version", &env!("CARGO_PKG_VERSION"))]);
+        self.xml.empty("Application", &[("name", &"ZestLoops"), ("version", &env!("CARGO_PKG_VERSION"))]);
         self.xml.open("Transport", &[]);
         let tempo = ParamTarget { owner: ParamOwner::Project, param: "tempo".into() };
         self.real("Tempo", &tempo, project.bpm as f32, (crate::time::MIN_BPM, crate::time::MAX_BPM));

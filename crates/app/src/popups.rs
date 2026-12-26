@@ -1,11 +1,11 @@
 use iced::widget::text::Wrapping;
 use iced::widget::{button, column, container, mouse_area, opaque, pin, row, scrollable, space, stack, text_input};
 use iced::{Alignment, Element, Length, Point, Size, Theme};
-use zeststepper_engine::PluginOwner;
-use zeststepper_model::chords::{PROGRESSIONS, spelled};
-use zeststepper_model::edit::COLORS;
-use zeststepper_model::note_tools::{NoteTool, Property};
-use zeststepper_model::{Channel, ChannelId, ClipId, ClipSource, Device, LaneId, ParamTarget, SlotId, Tick, TrackId, TrackSource};
+use zestloops_engine::PluginOwner;
+use zestloops_model::chords::{PROGRESSIONS, spelled};
+use zestloops_model::edit::COLORS;
+use zestloops_model::note_tools::{NoteTool, Property};
+use zestloops_model::{Channel, ChannelId, ClipId, ClipSource, Device, LaneId, ParamTarget, SlotId, Tick, TrackId, TrackSource};
 
 use crate::app::App;
 use crate::browser::{device_groups, row_button};
@@ -151,7 +151,7 @@ impl App {
         let choose = |name: &str, choice| act("knob", name, Message::Preset(owner, choice));
         let names: Vec<&str> = match owner.device(self.project()) {
             Some(Device::Patch(patch)) => crate::patches::names(patch.plays).collect(),
-            _ => zeststepper_dsp::presets(&kind).iter().map(|p| p.name).collect(),
+            _ => zestloops_dsp::presets(&kind).iter().map(|p| p.name).collect(),
         };
         let mut items: Vec<Item> = names.into_iter().enumerate().map(|(i, name)| choose(name, PresetChoice::Factory(i))).collect();
         let bay = self.bay_preset_names(owner);
@@ -464,7 +464,7 @@ impl App {
             Item::Title("Time signature from here on".into()),
         ];
         for (beats, unit) in [(2, 4), (3, 4), (4, 4), (5, 4), (7, 4), (6, 8), (7, 8), (9, 8), (12, 8)] {
-            let meter = zeststepper_model::Meter::new(beats, unit);
+            let meter = zestloops_model::Meter::new(beats, unit);
             let on = map.at(at as f64).meter == meter;
             items.push(act(if on { "right" } else { "minus" }, format!("{beats}/{unit}"), song(SongAct::MeterAt(at, Some(meter)))));
         }
@@ -485,7 +485,7 @@ impl App {
     fn also_items(&self, id: ChannelId) -> Vec<Item> {
         let Some(channel) = self.project().channel(id) else { return Vec::new() };
         let others = self.project().channels.iter().filter(|c| c.id != id);
-        let item = |other: &zeststepper_model::Channel| {
+        let item = |other: &zestloops_model::Channel| {
             let on = channel.also.contains(&other.id);
             act(if on { "right" } else { "minus" }, other.name.clone(), Message::PlayAlso(id, other.id))
         };
@@ -620,7 +620,7 @@ impl App {
             act(if source == *now { "right" } else { "minus" }, name, message(source))
         };
         let mut items = vec![item(None)];
-        let is_heard = |g: &&zeststepper_audio::Group| g.ports.first().is_some_and(|p| p.rsplit(':').next().is_some_and(|p| p.starts_with("monitor")));
+        let is_heard = |g: &&zestloops_audio::Group| g.ports.first().is_some_and(|p| p.rsplit(':').next().is_some_and(|p| p.starts_with("monitor")));
         let (heard, played): (Vec<_>, Vec<_>) = self.sources.iter().partition(is_heard);
         let titled = |title: &'static str, list: Vec<_>| list.into_iter().enumerate().map(move |(i, g)| ((i == 0).then_some(title), g));
         for (title, group) in titled(others, played).chain(titled("What an output plays", heard)) {
@@ -697,7 +697,7 @@ impl App {
             }
             list = list.push(container(label(group.name, SMALL, c.muted)).padding([5, 9]).height(24));
             rows += 24.0;
-            let fits = |d: &&crate::browser::Listed| !is_inside || !matches!(d.choice, DeviceChoice::Patch(_) | DeviceChoice::Pads | DeviceChoice::BuiltIn(zeststepper_engine::insert::KIND));
+            let fits = |d: &&crate::browser::Listed| !is_inside || !matches!(d.choice, DeviceChoice::Patch(_) | DeviceChoice::Pads | DeviceChoice::BuiltIn(zestloops_engine::insert::KIND));
             for device in group.devices.into_iter().filter(fits) {
                 let (symbol, tint) = if device.is_built_in { ("knob", c.accent) } else { ("plug", c.midi) };
                 list = list.push(row_button(symbol, tint, &device.name, device.detail.clone(), false, pick(device.choice.clone())));

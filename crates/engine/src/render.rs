@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use zeststepper_model::{Project, TrackId};
+use zestloops_model::{Project, TrackId};
 
 use crate::BLOCK;
 use crate::bank::SampleBank;

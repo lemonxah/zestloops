@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use zeststepper_dsp::{Context, NoteOn, create_instrument};
-use zeststepper_model::SampleId;
+use zestloops_dsp::{Context, NoteOn, create_instrument};
+use zestloops_model::SampleId;
 
 fn find(folder: &Path, depth: usize, found: &mut Vec<PathBuf>) {
     for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
@@ -26,7 +26,7 @@ fn installed_sound_libraries_can_be_played() {
     let mut silent = Vec::new();
     for path in &found {
         let started = std::time::Instant::now();
-        let loaded = match zeststepper::samples::load(SampleId(1), path.clone(), None) {
+        let loaded = match zestloops::samples::load(SampleId(1), path.clone(), None) {
             Ok(loaded) => loaded,
             Err((_, message)) => {
                 println!("{message}");

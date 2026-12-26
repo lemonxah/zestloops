@@ -102,7 +102,7 @@ mod tests {
 
     #[test]
     fn a_chain_is_built_and_taken_back_when_a_plugin_is_missing() {
-        let socket = std::env::temp_dir().join(format!("zeststepper-chain-{}.sock", std::process::id()));
+        let socket = std::env::temp_dir().join(format!("zestloops-chain-{}.sock", std::process::id()));
         let _ = std::fs::remove_file(&socket);
         let listener = UnixListener::bind(&socket).unwrap();
         let (seen_tx, seen) = channel();

@@ -53,4 +53,4 @@ pub mod update;
 pub mod view;
 pub mod windows;
 
-pub const NAME: &str = "ZestStepper";
+pub const NAME: &str = "ZestLoops";

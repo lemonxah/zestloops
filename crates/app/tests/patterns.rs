@@ -1,9 +1,9 @@
 use iced::keyboard::key::{Code, Physical};
 use iced::keyboard::{self, Key, Location, Modifiers};
-use zeststepper::app::{App, Options};
-use zeststepper::dialogs::Dialog;
-use zeststepper::message::{DeviceChoice, Dock, Message, SongAct};
-use zeststepper_model::{ClipSource, Note};
+use zestloops::app::{App, Options};
+use zestloops::dialogs::Dialog;
+use zestloops::message::{DeviceChoice, Dock, Message, SongAct};
+use zestloops_model::{ClipSource, Note};
 
 const BOTH: Modifiers = Modifiers::CTRL.union(Modifiers::SHIFT);
 
@@ -91,7 +91,7 @@ fn the_list_of_patterns_is_changed_with_keys() {
     press(&mut app, Code::Delete, BOTH);
     assert_eq!(names(&app), ["Pattern 1", "Pattern 2"]);
     press(&mut app, Code::KeyP, BOTH);
-    assert!(app.browser_open && app.browser.tab == zeststepper::browser::Tab::Project);
+    assert!(app.browser_open && app.browser.tab == zestloops::browser::Tab::Project);
 }
 
 #[test]
@@ -131,7 +131,7 @@ fn a_pattern_is_transposed_by_a_typed_number() {
     let (pattern, synth) = (app.pattern, app.project().channels[4].id);
     app.edit("Notes", |p| p.set_notes(pattern, synth, vec![Note::new(0, 960, 64)]));
     for (text, key) in [("-5", 59), ("+12", 71), ("much", 71)] {
-        let _ = app.update(Message::Rename(zeststepper::message::Naming::Transpose(pattern)));
+        let _ = app.update(Message::Rename(zestloops::message::Naming::Transpose(pattern)));
         let _ = app.update(Message::Text(text.into()));
         let _ = app.update(Message::Submit);
         assert_eq!(app.current_pattern().notes_of(synth)[0].key, key);
@@ -147,7 +147,7 @@ fn a_pattern_rendered_alone_keeps_its_own_effects_only() {
     let _ = app.update(Message::PatternEffect(pattern, DeviceChoice::BuiltIn("flanger")));
     let lane = app.project().lanes[0].id;
     let _ = app.update(Message::Song(SongAct::Add { lane, start: 0 }));
-    let alone = zeststepper::bounce::alone(app.project(), app.project().clips[0].id).unwrap();
-    let left: Vec<_> = alone.master().slots.iter().map(|s| zeststepper::params::device_name(&s.device)).collect();
+    let alone = zestloops::bounce::alone(app.project(), app.project().clips[0].id).unwrap();
+    let left: Vec<_> = alone.master().slots.iter().map(|s| zestloops::params::device_name(&s.device)).collect();
     assert_eq!(left, ["Flanger"]);
 }

@@ -1,5 +1,5 @@
 [package]
-name = "zeststepper-engine"
+name = "zestloops-engine"
 description = "Turns a project into sound"
 version.workspace = true
 edition.workspace = true
@@ -7,8 +7,8 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-zeststepper-model.workspace = true
-zeststepper-dsp.workspace = true
+zestloops-model.workspace = true
+zestloops-dsp.workspace = true
 zest-host-ipc.workspace = true
 log.workspace = true
 rtrb.workspace = true

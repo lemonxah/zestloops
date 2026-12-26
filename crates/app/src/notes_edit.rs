@@ -1,5 +1,5 @@
-use zeststepper_model::note_tools::{self, NoteTool, Scale, ToolContext};
-use zeststepper_model::{Note, Tick};
+use zestloops_model::note_tools::{self, NoteTool, Scale, ToolContext};
+use zestloops_model::{Note, Tick};
 
 use crate::app::{App, Focus};
 use crate::message::{Dock, NotesAct};
@@ -209,7 +209,7 @@ impl App {
                 let bar = meter.ticks_per_bar();
                 let taken = self.current_notes().iter().map(|n| n.0.end()).max().unwrap_or(0);
                 let at = self.pattern_tick().filter(|t| *t > 0.0 || taken == 0).map_or(taken.div_ceil(bar) * bar, |t| snapped(t, bar));
-                let notes = zeststepper_model::chords::progression(text, self.notes.root, at, bar);
+                let notes = zestloops_model::chords::progression(text, self.notes.root, at, bar);
                 self.paste_at(notes, at, "Add chords");
                 self.show_notes_at(at);
             }

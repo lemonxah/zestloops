@@ -2,10 +2,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use iced::Task;
-use zeststepper_audio::wav::{Depth, WavFile};
-use zeststepper_engine::render::{Settings, render};
-use zeststepper_engine::{PlayMode, SampleBank};
-use zeststepper_model::{ClipId, ClipSource, EffectSlot, ParamOwner, Project, SlotId, TrackId};
+use zestloops_audio::wav::{Depth, WavFile};
+use zestloops_engine::render::{Settings, render};
+use zestloops_engine::{PlayMode, SampleBank};
+use zestloops_model::{ClipId, ClipSource, EffectSlot, ParamOwner, Project, SlotId, TrackId};
 
 use crate::app::App;
 use crate::edit::{free_lane, sample_ticks};
@@ -33,7 +33,7 @@ pub fn alone(project: &Project, id: ClipId) -> Option<Project> {
         }
         _ => false,
     });
-    let cut = |c: &zeststepper_model::Clip| zeststepper_model::Clip { length: c.length.min(clip.end() - c.start), ..*c };
+    let cut = |c: &zestloops_model::Clip| zestloops_model::Clip { length: c.length.min(clip.end() - c.start), ..*c };
     alone.clips = moves.map(cut).chain([clip]).collect();
     alone.lanes.iter_mut().for_each(|l| l.mute = false);
     alone.loop_region = None;
@@ -64,7 +64,7 @@ fn write(sound: Sound, samples: &SampleBank, folder: &Path, name: &str) -> Resul
     let mut file = WavFile::create(&path, rate as u32, Depth::Float)?;
     let settings = Settings { rate, mode: PlayMode::Song, start, longest_tail: TAIL, stems: track.into_iter().collect() };
     let mut frames = 0usize;
-    let done = render(&Arc::new(project), samples, &settings, zeststepper_link::host_program(), &mut |_| true, &mut |out| {
+    let done = render(&Arc::new(project), samples, &settings, zestloops_link::host_program(), &mut |_| true, &mut |out| {
         if out.track != track {
             return Ok(());
         }
@@ -80,11 +80,11 @@ fn write(sound: Sound, samples: &SampleBank, folder: &Path, name: &str) -> Resul
     }
 }
 
-pub fn write_sample(sample: &zeststepper_dsp::Sample, folder: &Path, name: &str) -> Result<PathBuf, String> {
+pub fn write_sample(sample: &zestloops_dsp::Sample, folder: &Path, name: &str) -> Result<PathBuf, String> {
     std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
     let path = free_path(folder, name).ok_or("no free name")?;
     let right = sample.right.as_deref().unwrap_or(&sample.left);
-    zeststepper_audio::wav::write_all(&path, &sample.left, right, sample.rate as u32, Depth::Float)?;
+    zestloops_audio::wav::write_all(&path, &sample.left, right, sample.rate as u32, Depth::Float)?;
     Ok(path)
 }
 

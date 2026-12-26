@@ -2,11 +2,11 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use zeststepper_audio::{sample_file, sf3};
-use zeststepper_dsp::{Font, Sample};
-use zeststepper_dsp::instruments::slicer::Hits;
-use zeststepper_engine::SampleBank;
-use zeststepper_model::SampleId;
+use zestloops_audio::{sample_file, sf3};
+use zestloops_dsp::{Font, Sample};
+use zestloops_dsp::instruments::slicer::Hits;
+use zestloops_engine::SampleBank;
+use zestloops_model::SampleId;
 
 pub const PEAK_FRAMES: usize = 128;
 

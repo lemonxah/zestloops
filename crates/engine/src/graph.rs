@@ -2,8 +2,8 @@ use std::marker::PhantomData;
 use std::ops::Range;
 use std::sync::Arc;
 
-use zeststepper_dsp::common::{DelayLine, Smooth, pan_gains};
-use zeststepper_dsp::{Context, Effect, Instrument, MidiEvent, NoteOn};
+use zestloops_dsp::common::{DelayLine, Smooth, pan_gains};
+use zestloops_dsp::{Context, Effect, Instrument, MidiEvent, NoteOn};
 use zest_host_ipc::TimeInfo;
 
 use crate::BLOCK;

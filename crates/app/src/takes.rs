@@ -1,10 +1,10 @@
 use std::path::{Path, PathBuf};
 
 use iced::Task;
-use zeststepper_audio::wav::{Depth, write_all};
-use zeststepper_audio::{Capture, Recording};
-use zeststepper_dsp::{Sample, beat, stretch};
-use zeststepper_model::{ClipId, Project, SampleId, TICKS_PER_QUARTER, TempoMap, Tick, TrackId};
+use zestloops_audio::wav::{Depth, write_all};
+use zestloops_audio::{Capture, Recording};
+use zestloops_dsp::{Sample, beat, stretch};
+use zestloops_model::{ClipId, Project, SampleId, TICKS_PER_QUARTER, TempoMap, Tick, TrackId};
 
 use crate::app::App;
 use crate::edit::free_lane;

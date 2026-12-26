@@ -1,5 +1,5 @@
 [package]
-name = "zeststepper-plugin-host"
+name = "zestloops-plugin-host"
 description = "The process that runs one plugin or scans for plugins"
 version.workspace = true
 edition.workspace = true
@@ -11,11 +11,11 @@ zest-host.workspace = true
 env_logger = "0.11"
 
 [dev-dependencies]
-zeststepper-dsp.workspace = true
-zeststepper-engine.workspace = true
-zeststepper-model.workspace = true
+zestloops-dsp.workspace = true
+zestloops-engine.workspace = true
+zestloops-model.workspace = true
 zest-host-ipc.workspace = true
-zeststepper-link.workspace = true
+zestloops-link.workspace = true
 serde_json.workspace = true
 
 [[example]]

@@ -1,5 +1,5 @@
 [package]
-name = "zeststepper-link"
+name = "zestloops-link"
 description = "Connections to ZestBay and ZestKeys"
 version.workspace = true
 edition.workspace = true

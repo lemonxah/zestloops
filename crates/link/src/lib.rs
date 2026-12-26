@@ -14,8 +14,8 @@ use zestbay_ctl::{Request, Response, Switch, WindowAction, call, is_running, res
 mod bay_files;
 mod chain;
 
-pub const HOST_PROGRAM: &str = "zeststepper-plugin-host";
-pub const HOST_ENV: &str = "ZESTSTEPPER_PLUGIN_HOST";
+pub const HOST_PROGRAM: &str = "zestloops-plugin-host";
+pub const HOST_ENV: &str = "ZESTLOOPS_PLUGIN_HOST";
 const CALL_WAIT: Duration = Duration::from_secs(2);
 const LOOK_EVERY: Duration = Duration::from_secs(3);
 const MENU: usize = 8;
@@ -27,7 +27,7 @@ pub fn host_program() -> Option<PathBuf> {
     let own = std::env::current_exe().ok().and_then(|p| p.canonicalize().ok());
     let folder = own.as_ref().and_then(|p| p.parent()).map(PathBuf::from).unwrap_or_default();
     let places =
-        [folder.clone(), folder.join("../lib/zeststepper"), folder.join(".."), "/usr/lib/zeststepper".into()];
+        [folder.clone(), folder.join("../lib/zestloops"), folder.join(".."), "/usr/lib/zestloops".into()];
     places.into_iter().map(|p| p.join(HOST_PROGRAM)).find(|p| p.is_file())
 }
 
@@ -70,7 +70,7 @@ fn serve(socket: &Path, actions: &[ActionDef], events: &Sender<BayEvent>, notify
     let stream = UnixStream::connect(socket)?;
     let item = |a: &ActionDef| MenuItem { id: a.id.clone(), label: a.label.clone(), enabled: true, ..MenuItem::default() };
     let offers = [
-        Request::Hello { extension: "zeststepper".into(), protocol: PROTOCOL },
+        Request::Hello { extension: "zestloops".into(), protocol: PROTOCOL },
         Request::ExtensionActions { actions: actions.to_vec() },
         Request::ExtensionMenu { items: actions.iter().take(MENU).map(item).collect(), inline: false },
     ];
@@ -264,7 +264,7 @@ mod tests {
 
     #[test]
     fn actions_are_offered_and_come_back() {
-        let socket = std::env::temp_dir().join(format!("zeststepper-offer-{}.sock", std::process::id()));
+        let socket = std::env::temp_dir().join(format!("zestloops-offer-{}.sock", std::process::id()));
         let _ = std::fs::remove_file(&socket);
         let listener = UnixListener::bind(&socket).unwrap();
         let (seen_tx, seen) = channel();
@@ -288,14 +288,14 @@ mod tests {
         });
         assert_eq!(action.as_deref(), Some("play"));
         let lines: Vec<String> = seen.try_iter().filter(|l| !l.contains("ping")).collect();
-        assert!(lines[0].contains("hello") && lines[0].contains("zeststepper"), "{lines:?}");
+        assert!(lines[0].contains("hello") && lines[0].contains("zestloops"), "{lines:?}");
         assert!(lines[1].contains("Play and stop"), "{lines:?}");
         std::fs::remove_file(socket).unwrap();
     }
 
     #[test]
     fn zestbay_is_noticed_and_told_the_tempo() {
-        let socket = std::env::temp_dir().join(format!("zeststepper-link-{}.sock", std::process::id()));
+        let socket = std::env::temp_dir().join(format!("zestloops-link-{}.sock", std::process::id()));
         let _ = std::fs::remove_file(&socket);
         let bay = ZestBay::watch_socket(socket.clone(), Duration::from_millis(20), || {});
         let wait = Duration::from_secs(5);

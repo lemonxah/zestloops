@@ -2,11 +2,11 @@ use std::time::{Duration, Instant};
 
 use iced::Task;
 use zest_host_ipc::ScanMessage;
-use zeststepper_engine::PluginOwner;
-use zeststepper_engine::engine::{Message as Command, WORTH_SHARING};
-use zeststepper_engine::plugins::plugin_mut;
-use zeststepper_link::{BayCommand, BayEvent};
-use zeststepper_model::{ClipSource, Project};
+use zestloops_engine::PluginOwner;
+use zestloops_engine::engine::{Message as Command, WORTH_SHARING};
+use zestloops_engine::plugins::plugin_mut;
+use zestloops_link::{BayCommand, BayEvent};
+use zestloops_model::{ClipSource, Project};
 
 use crate::app::{App, Focus, MeterKey};
 use crate::dialogs::Dialog;
@@ -475,9 +475,9 @@ impl App {
             Message::ShiftSteps(id, by) => self.shift_steps(id, by),
             Message::PlayChannel(id, on) => {
                 if on {
-                    self.controller.note_on(id, zeststepper_model::DEFAULT_KEY, 0.8);
+                    self.controller.note_on(id, zestloops_model::DEFAULT_KEY, 0.8);
                 } else {
-                    self.controller.note_off(id, zeststepper_model::DEFAULT_KEY);
+                    self.controller.note_off(id, zestloops_model::DEFAULT_KEY);
                 }
             }
             Message::Instrument(replaced, choice) => self.set_instrument(replaced, &choice),
@@ -577,7 +577,7 @@ impl App {
         self.choose_pattern(id);
     }
 
-    pub fn choose_pattern(&mut self, id: zeststepper_model::PatternId) {
+    pub fn choose_pattern(&mut self, id: zestloops_model::PatternId) {
         self.pattern = id;
         self.notes.selected.clear();
         self.song.brush = ClipSource::Pattern(id);
@@ -744,7 +744,7 @@ impl App {
             }
             BrowserAct::Preview(path) => {
                 self.browser.chosen = Some(path.clone());
-                if zeststepper_audio::sample_file::is_font(&path) {
+                if zestloops_audio::sample_file::is_font(&path) {
                     return Task::none();
                 }
                 let bpm = self.settings.previews_in_tempo.then_some(self.project().bpm);
@@ -875,7 +875,7 @@ impl App {
         }
     }
 
-    pub fn shown(&self, target: &zeststepper_model::ParamTarget) -> Option<crate::params::Param> {
+    pub fn shown(&self, target: &zestloops_model::ParamTarget) -> Option<crate::params::Param> {
         let param = crate::params::get(self.project(), &self.controller.plugins, target)?;
         let value = self.moving.get(target).map_or(param.value, |v| param.spec.clamp(*v));
         Some(crate::params::Param { value, ..param })
@@ -916,7 +916,7 @@ impl App {
         if let Some(plugins) = done {
             self.scan = None;
             self.scan_progress = None;
-            self.catalog = zeststepper_link::without_duplicates(plugins);
+            self.catalog = zestloops_link::without_duplicates(plugins);
             self.devices = crate::browser::list_devices(&self.catalog);
             if !self.options.isolated {
                 settings::save_catalog(&self.catalog);

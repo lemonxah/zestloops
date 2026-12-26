@@ -3,8 +3,8 @@ use std::sync::Arc;
 use iced::widget::canvas::{self, Frame, Geometry, Path, Stroke};
 use iced::widget::{column, container, row, scrollable, space};
 use iced::{Alignment, Color, Element, Event, Length, Point, Rectangle, Renderer, Size, Theme, Vector, mouse};
-use zeststepper_dsp::ParamSpec;
-use zeststepper_model::{Automation, ChannelId, Curve, Modulator, NoteValue, ParamOwner, Source, TICKS_PER_STEP, Tick, TrackId, Wave};
+use zestloops_dsp::ParamSpec;
+use zestloops_model::{Automation, ChannelId, Curve, Modulator, NoteValue, ParamOwner, Source, TICKS_PER_STEP, Tick, TrackId, Wave};
 
 use crate::app::App;
 use crate::device_view::{Named, param_cell};
@@ -121,7 +121,7 @@ impl Bends {
         let tick = self.tick(size, at.x);
         let mut points = points.clone();
         let index = points.partition_point(|p| p.tick <= tick);
-        points.insert(index, zeststepper_model::Point { tick, value: self.value(size, at.y), curve: Curve::Linear });
+        points.insert(index, zestloops_model::Point { tick, value: self.value(size, at.y), curve: Curve::Linear });
         state.drag = Drag::Point(index);
         Some(MotionAct::Points(self.automation.id, points))
     }

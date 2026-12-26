@@ -8,7 +8,7 @@ use crate::sound::Sound;
 use crate::time::{Meter, MeterChange};
 
 fn place(name: &str) -> PathBuf {
-    std::env::temp_dir().join(format!("zeststepper-{}-{name}.dawproject", std::process::id()))
+    std::env::temp_dir().join(format!("zestloops-{}-{name}.dawproject", std::process::id()))
 }
 
 fn song() -> Project {
@@ -64,7 +64,7 @@ fn a_song_survives_the_trip() {
     let (song, path) = (song(), place("trip"));
     let left_out = write(&song, &path, sound).unwrap();
     assert!(left_out.is_empty(), "{left_out:?}");
-    if let Some(folder) = std::env::var_os("ZESTSTEPPER_KEEP") {
+    if let Some(folder) = std::env::var_os("ZESTLOOPS_KEEP") {
         std::fs::copy(&path, PathBuf::from(folder).join("trip.dawproject")).unwrap();
     }
     let Imported { project, samples, left_out } = read(&path).unwrap();

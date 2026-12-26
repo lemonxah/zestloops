@@ -4,8 +4,8 @@ use iced::widget::canvas::{self, Geometry};
 use iced::widget::{column, row, text_input};
 use iced::{Element, Length, Rectangle, Renderer, Task, Theme, mouse};
 use rhai::{AST, Dynamic, Engine, Scope};
-use zeststepper_dsp::ParamSpec;
-use zeststepper_model::{Automation, AutomationId, ClipSource, Curve, Meter, Point, TICKS_PER_STEP, Tick};
+use zestloops_dsp::ParamSpec;
+use zestloops_model::{Automation, AutomationId, ClipSource, Curve, Meter, Point, TICKS_PER_STEP, Tick};
 
 use crate::app::App;
 use crate::dialogs::{Dialog, INPUT_ID, frame};

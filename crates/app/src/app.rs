@@ -8,11 +8,11 @@ use iced::{Point, Size, Subscription, Task};
 use zest_host_ipc::{CatalogEntry, Scan};
 use crate::bay::{Move, Sessions};
 use crate::insert_view::{insert_name, is_insert};
-use zeststepper_audio::{AudioDevice, Capture, DeviceInfo, Group, Recording, Routes, TrackPort, track_ports};
-use zeststepper_engine::{Controller, PlayMode, StretchKey};
-use zeststepper_link::{ActionDef, BayCommand, ZestBay};
-use zeststepper_model::note_tools::Property;
-use zeststepper_model::{
+use zestloops_audio::{AudioDevice, Capture, DeviceInfo, Group, Recording, Routes, TrackPort, track_ports};
+use zestloops_engine::{Controller, PlayMode, StretchKey};
+use zestloops_link::{ActionDef, BayCommand, ZestBay};
+use zestloops_model::note_tools::Property;
+use zestloops_model::{
     Channel, ChannelId, ClipId, ClipSource, History, LaneId, ParamTarget, Pattern, PatternId, Project, SampleId, SlotId, TrackId, TrackSource,
 };
 
@@ -39,7 +39,7 @@ impl OwnFolder {
     fn new() -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let number = NEXT.fetch_add(1, Ordering::Relaxed);
-        Self(std::env::temp_dir().join(format!("zeststepper-app-{}-{number}", std::process::id())))
+        Self(std::env::temp_dir().join(format!("zestloops-app-{}-{number}", std::process::id())))
     }
 
     pub fn join(&self, name: &str) -> PathBuf {
@@ -130,7 +130,7 @@ pub struct App {
     pub launches: Launches,
     pub editor: Option<Editor>,
     pub windows: crate::windows::Windows,
-    pub played: zeststepper_engine::live::Memory,
+    pub played: zestloops_engine::live::Memory,
     pub(crate) auditions: Vec<(ChannelId, u8)>,
     pub desk: Option<crate::script_view::Desk>,
     pub surface: Option<crate::surface::Script>,
@@ -140,7 +140,7 @@ pub struct App {
     pub pick: crate::patch_view::Pick,
     pub pad_bank: u8,
     pub shows_wires: bool,
-    pub copied_sound: Option<Arc<zeststepper_dsp::Sample>>,
+    pub copied_sound: Option<Arc<zestloops_dsp::Sample>>,
     pub playing_page: bool,
     pub rack_graph: Option<Property>,
     pub rack_group: Option<String>,
@@ -184,7 +184,7 @@ pub struct App {
 fn open_audio(options: &Options) -> (Controller, AudioDevice, DeviceInfo, Option<Capture>) {
     let mut controller = None;
     let mut make = |rate: f32| {
-        let (new, engine) = Controller::new(rate, zeststepper_link::host_program(), Arc::new(|| {}), false);
+        let (new, engine) = Controller::new(rate, zestloops_link::host_program(), Arc::new(|| {}), false);
         controller = Some(new);
         EngineSource::new(engine)
     };
@@ -196,7 +196,7 @@ fn open_audio(options: &Options) -> (Controller, AudioDevice, DeviceInfo, Option
         Ok((device, info, capture)) => (device, info, Some(capture)),
         Err(message) => {
             log::warn!("No sound: {message}");
-            let (device, info) = AudioDevice::null(make(zeststepper_audio::device::NULL_RATE));
+            let (device, info) = AudioDevice::null(make(zestloops_audio::device::NULL_RATE));
             (device, info, None)
         }
     };
@@ -375,7 +375,7 @@ impl App {
 
     pub fn track_ports(&self) -> Vec<TrackPort> {
         let end = |s: &TrackSource| track_ports::End { name: s.name.clone(), left: s.left, right: s.right };
-        let port = |t: &zeststepper_model::MixerTrack, is_input| {
+        let port = |t: &zestloops_model::MixerTrack, is_input| {
             let other = t.source.as_ref().filter(|_| is_input).map(end);
             TrackPort { track: t.id.0, name: t.name.clone(), is_input, other }
         };
@@ -453,7 +453,7 @@ impl App {
         }
     }
 
-    pub fn load_samples(&mut self, mut data: zeststepper_model::file::SampleData) -> Task<Message> {
+    pub fn load_samples(&mut self, mut data: zestloops_model::file::SampleData) -> Task<Message> {
         let wanted: Vec<_> = self.project().samples.iter().filter(|s| !self.samples.knows(s.id)).cloned().collect();
         Task::batch(wanted.into_iter().map(|sample| {
             let data = data.remove(&sample.id);
@@ -527,11 +527,11 @@ impl App {
     }
 
     pub fn rescan(&mut self) {
-        let Some(program) = zeststepper_link::host_program() else {
-            self.error("Plugins cannot be used: the program zeststepper-plugin-host is not installed");
+        let Some(program) = zestloops_link::host_program() else {
+            self.error("Plugins cannot be used: the program zestloops-plugin-host is not installed");
             return;
         };
-        let shared = zeststepper_link::bay_plugin_folders(&self.bay_files());
+        let shared = zestloops_link::bay_plugin_folders(&self.bay_files());
         match zest_host_ipc::scan(&program, &self.settings.plugin_paths(&shared), || {}) {
             Ok(scan) => {
                 self.scan = Some(scan);

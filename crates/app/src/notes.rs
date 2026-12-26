@@ -3,9 +3,9 @@ use std::collections::HashSet;
 use iced::widget::canvas::{self, Frame, Geometry, Path, Stroke};
 use iced::widget::{column, container, row, space};
 use iced::{Alignment, Color, Element, Event, Length, Point, Rectangle, Renderer, Size, Theme, keyboard, mouse};
-use zeststepper_model::chords::chord_name;
-use zeststepper_model::note_tools::{Property, ROOTS, Scale};
-use zeststepper_model::{ChannelId, Meter, MeterMap, Note, PatternId, Tick};
+use zestloops_model::chords::chord_name;
+use zestloops_model::note_tools::{Property, ROOTS, Scale};
+use zestloops_model::{ChannelId, Meter, MeterMap, Note, PatternId, Tick};
 
 use crate::app::App;
 use crate::kit::{SMALL, choose, draw_text, icon_button, label, letter, line, menu_button, Place, rounded, scroll_lines};
@@ -707,7 +707,7 @@ impl App {
             return Some(self.tick());
         }
         let tick = self.tick();
-        let source = zeststepper_model::ClipSource::Pattern(self.pattern);
+        let source = zestloops_model::ClipSource::Pattern(self.pattern);
         let clip = self.project().clips.iter().find(|c| {
             c.source == source && !c.mute && c.start as f64 <= tick && tick < c.end() as f64
         })?;
@@ -724,7 +724,7 @@ impl App {
         chord_name(&heard.map(|n| n.key).collect::<Vec<_>>())
     }
 
-    pub fn roll(&self, channel: &zeststepper_model::Channel) -> Roll {
+    pub fn roll(&self, channel: &zestloops_model::Channel) -> Roll {
         let v = &self.notes;
         let pattern = self.current_pattern();
         let notes = pattern.notes_of(channel.id).iter().map(|n| (*n, v.selected.contains(&(n.start, n.key)))).collect();

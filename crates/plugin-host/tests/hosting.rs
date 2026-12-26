@@ -3,12 +3,12 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use zest_host_ipc::{CatalogEntry, ScanMessage};
-use zeststepper_engine::plugins::{PluginNotice, PluginStatus, apply_notice, plugin_mut};
-use zeststepper_engine::{Controller, Engine, PlayMode, PluginOwner, SampleBank, render};
-use zeststepper_model::automation::{Curve, Point};
-use zeststepper_model::{Device, Note, ParamOwner, ParamTarget, PluginRef, Project, SlotId};
+use zestloops_engine::plugins::{PluginNotice, PluginStatus, apply_notice, plugin_mut};
+use zestloops_engine::{Controller, Engine, PlayMode, PluginOwner, SampleBank, render};
+use zestloops_model::automation::{Curve, Point};
+use zestloops_model::{Device, Note, ParamOwner, ParamTarget, PluginRef, Project, SlotId};
 
-const HOST: &str = env!("CARGO_BIN_EXE_zeststepper-plugin-host");
+const HOST: &str = env!("CARGO_BIN_EXE_zestloops-plugin-host");
 const RATE: f32 = 48_000.0;
 
 fn library() -> PathBuf {
@@ -126,7 +126,7 @@ impl Studio {
 #[test]
 fn a_plugin_effect_changes_the_sound_and_survives_saving() {
     let mut studio = Studio::new();
-    studio.controller.send(zeststepper_engine::engine::Message::Play(zeststepper_engine::Start::Now));
+    studio.controller.send(zestloops_engine::engine::Message::Play(zestloops_engine::Start::Now));
     let normal = studio.play(1.0);
     assert!(normal > 0.05, "peak {normal}");
     studio.set("Gain", 0.0);
@@ -153,7 +153,7 @@ fn automation_reaches_a_plugin_at_its_exact_place() {
     let (pattern, track) = (project.patterns[0].id, project.channels[0].track);
     let sample = project.add_sample("flat".into());
     let mut samples = SampleBank::new();
-    samples.insert(sample, Arc::new(zeststepper_dsp::Sample::mono(vec![0.25; 200_000], RATE)));
+    samples.insert(sample, Arc::new(zestloops_dsp::Sample::mono(vec![0.25; 200_000], RATE)));
     let flat = project.add_channel("Flat", Device::sampler(sample));
     project.channel_mut(flat).unwrap().track = track;
     project.set_notes(pattern, project.channels[0].id, Vec::new());
@@ -236,7 +236,7 @@ fn an_export_waits_for_the_plugin() {
 #[test]
 fn a_crashing_plugin_does_not_stop_the_sound() {
     let mut studio = Studio::new();
-    studio.controller.send(zeststepper_engine::engine::Message::Play(zeststepper_engine::Start::Now));
+    studio.controller.send(zestloops_engine::engine::Message::Play(zestloops_engine::Start::Now));
     assert!(studio.play(0.5) > 0.05);
     studio.set("Crash", 1.0);
     studio.wait_until(|s| !s.problems.is_empty());
@@ -255,7 +255,7 @@ fn a_crashing_plugin_does_not_stop_the_sound() {
 #[test]
 fn a_chosen_preset_starts_the_plugin_with_its_values_and_can_be_undone() {
     let mut studio = Studio::new();
-    studio.controller.send(zeststepper_engine::engine::Message::Play(zeststepper_engine::Start::Now));
+    studio.controller.send(zestloops_engine::engine::Message::Play(zestloops_engine::Start::Now));
     let normal = studio.play(1.0);
     let before = studio.project.clone();
     let owner = studio.owner();

@@ -1,8 +1,8 @@
 use std::time::{Duration, Instant};
 
-use zeststepper_audio::Group;
-use zeststepper_link::{BayCommand, ChainPlugin};
-use zeststepper_model::{Device, EffectSlot, SlotId, TrackId, TrackSource};
+use zestloops_audio::Group;
+use zestloops_link::{BayCommand, ChainPlugin};
+use zestloops_model::{Device, EffectSlot, SlotId, TrackId, TrackSource};
 
 use crate::app::App;
 use crate::dialogs::Dialog;
@@ -137,7 +137,7 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use zeststepper_model::{PluginRef, Project};
+    use zestloops_model::{PluginRef, Project};
 
     use super::*;
 

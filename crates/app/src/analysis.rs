@@ -1,10 +1,10 @@
 use iced::widget::canvas::{self, Frame, Geometry, Path, Stroke};
 use iced::widget::{column, container, row, space};
 use iced::{Alignment, Color, Element, Length, Point, Rectangle, Renderer, Size, Theme, mouse};
-use zeststepper_dsp::analysis::{Loudness, Reading, SILENCE, SPECTRUM, Spectrum, bands, correlation, stereo_point};
-use zeststepper_dsp::effects::tuner::Detector;
-use zeststepper_engine::PluginOwner;
-use zeststepper_model::TrackId;
+use zestloops_dsp::analysis::{Loudness, Reading, SILENCE, SPECTRUM, Spectrum, bands, correlation, stereo_point};
+use zestloops_dsp::effects::tuner::Detector;
+use zestloops_engine::PluginOwner;
+use zestloops_model::TrackId;
 
 use crate::app::App;
 use crate::device_view::Named;
@@ -276,7 +276,7 @@ impl App {
 
     pub fn shows_equaliser(&self) -> bool {
         let kind = |id| match self.project().slot(id).map(|s| &s.device) {
-            Some(zeststepper_model::Device::BuiltIn { kind, .. }) => kind == "eq",
+            Some(zestloops_model::Device::BuiltIn { kind, .. }) => kind == "eq",
             _ => false,
         };
         self.shows(Dock::Device) && self.slot.is_some_and(kind)

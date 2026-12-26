@@ -2,9 +2,9 @@ use std::sync::Arc;
 
 use iced::widget::{column, container, row, scrollable, space};
 use iced::{Alignment, Element, Length, Task};
-use zeststepper_dsp::{beat, stretch};
-use zeststepper_engine::StretchKey;
-use zeststepper_model::{ClipId, ClipSource, ParamOwner, Playback, SampleId, Sound, TrackId};
+use zestloops_dsp::{beat, stretch};
+use zestloops_engine::StretchKey;
+use zestloops_model::{ClipId, ClipSource, ParamOwner, Playback, SampleId, Sound, TrackId};
 
 use crate::app::App;
 use crate::device_view::{Named, Wave, param_cell};
@@ -45,7 +45,7 @@ impl App {
         }))
     }
 
-    pub fn stretched(&mut self, key: StretchKey, sample: Arc<zeststepper_dsp::Sample>) {
+    pub fn stretched(&mut self, key: StretchKey, sample: Arc<zestloops_dsp::Sample>) {
         self.stretching.remove(&key);
         if self.samples.bank.contains_key(&key.0) {
             self.samples.bank.insert_stretched(key, sample);
@@ -78,7 +78,7 @@ impl App {
                 && let ClipSource::Audio { sound, .. } = &mut clip.source
             {
                 sound.beats = beats;
-                (clip.offset, clip.length) = (0, beats as zeststepper_model::Tick * zeststepper_model::TICKS_PER_QUARTER);
+                (clip.offset, clip.length) = (0, beats as zestloops_model::Tick * zestloops_model::TICKS_PER_QUARTER);
             }
         });
         self.toast(format!("The sound plays at {bpm:.1} BPM and is now {beats} beats long"));
@@ -123,7 +123,7 @@ impl App {
                 .style(theme::inset)
                 .into(),
         };
-        let shown = |spec: &&zeststepper_dsp::ParamSpec| spec.id != "speed" || sound.beats == 0;
+        let shown = |spec: &&zestloops_dsp::ParamSpec| spec.id != "speed" || sound.beats == 0;
         let cells = params::CLIP.iter().filter(shown).filter_map(|spec| {
             let target = params::target(ParamOwner::Clip(id), spec.id);
             let param = params::get(project, &self.controller.plugins, &target)?;

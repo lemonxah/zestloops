@@ -8,8 +8,8 @@ use std::time::Duration;
 use iced::Task;
 use rhai::module_resolvers::DummyModuleResolver;
 use rhai::{AST, Array, CallFnOptions, Dynamic, Engine, FuncArgs, Map, Scope};
-use zeststepper_audio::Packet;
-use zeststepper_model::{MAX_STEPS, Project, TICKS_PER_STEP};
+use zestloops_audio::Packet;
+use zestloops_model::{MAX_STEPS, Project, TICKS_PER_STEP};
 
 use crate::app::{App, MeterKey};
 use crate::message::Message;

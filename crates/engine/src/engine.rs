@@ -5,10 +5,10 @@ use std::time::Instant;
 
 use rtrb::{Consumer, Producer};
 use zest_host_ipc::TimeInfo;
-use zeststepper_dsp::common::{decay_factor, flush_denormals, wrap};
-use zeststepper_dsp::{Context, NoteOn, Sample};
-use zeststepper_model::play::pick;
-use zeststepper_model::{NoteValue, Order, TICKS_PER_QUARTER};
+use zestloops_dsp::common::{decay_factor, flush_denormals, wrap};
+use zestloops_dsp::{Context, NoteOn, Sample};
+use zestloops_model::play::pick;
+use zestloops_model::{NoteValue, Order, TICKS_PER_QUARTER};
 
 use crate::BLOCK;
 use crate::crew::{Crew, MOST_HELPERS};
@@ -182,7 +182,7 @@ impl Engine {
         tap: Producer<[f32; 4]>,
         shared: Arc<Shared>,
     ) -> Self {
-        zeststepper_dsp::reader::prepare();
+        zestloops_dsp::reader::prepare();
         Self {
             rate,
             messages,
@@ -257,7 +257,7 @@ impl Engine {
         self.score.tempo.bpm_at(self.position)
     }
 
-    pub fn meter(&self) -> zeststepper_model::Meter {
+    pub fn meter(&self) -> zestloops_model::Meter {
         self.score.meters.at(self.position).meter
     }
 
@@ -569,7 +569,7 @@ impl Engine {
         self.idle += frames as f64 * step;
     }
 
-    fn player(&self, channel: u32) -> (zeststepper_model::Arp, zeststepper_model::Echo) {
+    fn player(&self, channel: u32) -> (zestloops_model::Arp, zestloops_model::Echo) {
         self.score.players.get(channel as usize).copied().unwrap_or_default()
     }
 

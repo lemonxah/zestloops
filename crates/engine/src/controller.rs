@@ -3,10 +3,10 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use rtrb::{Consumer, Producer, RingBuffer};
-use zeststepper_dsp::common::Smooth;
-use zeststepper_dsp::{ParamSpec, Scale, create_effect, create_instrument, device};
-use zeststepper_model::patch::{CHOKES, PartMix, Patch, split_param};
-use zeststepper_model::{Channel, ChannelId, ChannelOut, Device, MixerTrack, ParamOwner, ParamTarget, PatternId, Project, SlotId, TempoMap, TrackId};
+use zestloops_dsp::common::Smooth;
+use zestloops_dsp::{ParamSpec, Scale, create_effect, create_instrument, device};
+use zestloops_model::patch::{CHOKES, PartMix, Patch, split_param};
+use zestloops_model::{Channel, ChannelId, ChannelOut, Device, MixerTrack, ParamOwner, ParamTarget, PatternId, Project, SlotId, TempoMap, TrackId};
 
 use crate::bank::SampleBank;
 use crate::crew::Plan;
@@ -230,7 +230,7 @@ impl Controller {
             }
             Device::BuiltIn { kind, sample, .. } => {
                 let loaded = sample.and_then(|id| samples.get(&id));
-                let latency = zeststepper_dsp::latency(kind, self.rate);
+                let latency = zestloops_dsp::latency(kind, self.rate);
                 DeviceShape { kind: kind.clone(), version: loaded.map_or(0, |s| Arc::as_ptr(s) as u64), latency }
             }
             Device::Plugin(plugin) => {
@@ -260,7 +260,7 @@ impl Controller {
 
     fn patch(&self, patch: &Patch, owner: PluginOwner, samples: &SampleBank) -> Box<PatchNode> {
         let latencies: Vec<usize> = self.part_shapes(patch, owner, samples).iter().map(|p| p.latency).collect();
-        let make = |(part, latency): (&zeststepper_model::patch::Part, &usize)| {
+        let make = |(part, latency): (&zestloops_model::patch::Part, &usize)| {
             let owner = owner.with_part(part.id);
             if part.plays {
                 return PartDevice::Plays(self.instrument(&part.device, owner, samples));
@@ -847,7 +847,7 @@ fn device_value(device_: &Device, param: &str) -> Option<(u32, f32)> {
     }
 }
 
-fn part_params((at, part): (usize, &zeststepper_model::patch::Part), set: &mut dyn FnMut(u32, f32)) {
+fn part_params((at, part): (usize, &zestloops_model::patch::Part), set: &mut dyn FnMut(u32, f32)) {
     (0..PartMix::NAMES.len()).for_each(|i| set(mix_index(at, i), part.mix.value(i)));
     if let Device::BuiltIn { .. } = part.device {
         every_param(&part.device, &mut |index, value| set(device_index(at, index), value));

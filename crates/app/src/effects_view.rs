@@ -1,6 +1,6 @@
 use iced::widget::{button, container, row, text::Wrapping};
 use iced::{Alignment, Color, Element, Length, Theme};
-use zeststepper_model::{Channel, ChannelId, Device, EffectSlot, MAX_SLOTS, MAX_TRACKS, MixerTrack, PatternId, Project, SlotId, TrackId};
+use zestloops_model::{Channel, ChannelId, Device, EffectSlot, MAX_SLOTS, MAX_TRACKS, MixerTrack, PatternId, Project, SlotId, TrackId};
 
 use crate::app::App;
 use crate::kit::{SMALL, chip, knob, label, menu_button, press_at, small_icon, tip};

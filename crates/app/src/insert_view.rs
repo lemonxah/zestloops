@@ -1,9 +1,9 @@
 use iced::widget::{column, row, space};
 use iced::{Alignment, Element};
-use zeststepper_engine::insert::{DELAY, KIND};
-use zeststepper_model::{Device, MixerTrack, ParamOwner, ParamTarget, Project, SlotId};
+use zestloops_engine::insert::{DELAY, KIND};
+use zestloops_model::{Device, MixerTrack, ParamOwner, ParamTarget, Project, SlotId};
 
-use zeststepper_audio::track_ports::port_names;
+use zestloops_audio::track_ports::port_names;
 
 use crate::app::App;
 use crate::kit::{SMALL, chip, label, menu_button, text_button};
@@ -27,7 +27,7 @@ impl App {
     pub fn insert_view(&self, id: SlotId) -> Element<'_, Message> {
         let c = colors();
         let Some(slot) = self.project().slot(id) else { return row![].into() };
-        let name = |end: &Option<zeststepper_model::TrackSource>| end.as_ref().map_or("Connected by hand".into(), source_name);
+        let name = |end: &Option<zestloops_model::TrackSource>| end.as_ref().map_or("Connected by hand".into(), source_name);
         let pick = |icon, end, hint, is_send| {
             menu_button(chip(icon, name(end)), hint, move |at| Message::OpenPopup(Popup::InsertEnd(id, is_send), at))
         };

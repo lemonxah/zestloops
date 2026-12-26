@@ -2,9 +2,9 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use iced::Task;
-use zeststepper_engine::PluginOwner;
-use zeststepper_link::{bay_folder, bay_presets};
-use zeststepper_model::{Device, MixerTrack, PluginRef, TrackId};
+use zestloops_engine::PluginOwner;
+use zestloops_link::{bay_folder, bay_presets};
+use zestloops_model::{Device, MixerTrack, PluginRef, TrackId};
 
 use crate::app::App;
 use crate::message::{Message, PresetChoice};
@@ -194,9 +194,9 @@ impl App {
     }
 
     fn load_values(&mut self, owner: PluginOwner, choice: &PresetChoice) {
-        let Some(kind) = self.preset_kind(owner).and_then(|kind| zeststepper_dsp::device(&kind)) else { return };
+        let Some(kind) = self.preset_kind(owner).and_then(|kind| zestloops_dsp::device(&kind)) else { return };
         let found: Option<Values> = match choice {
-            PresetChoice::Factory(index) => zeststepper_dsp::presets(kind.id)
+            PresetChoice::Factory(index) => zestloops_dsp::presets(kind.id)
                 .get(*index)
                 .map(|p| p.values.iter().map(|(id, value)| (id.to_string(), *value)).collect()),
             PresetChoice::Own(name) => {
@@ -211,7 +211,7 @@ impl App {
             (spec.id.to_string(), spec.clamp(found.get(spec.id).copied().unwrap_or(spec.default)))
         }).collect();
         let name = match choice {
-            PresetChoice::Factory(index) => zeststepper_dsp::presets(kind.id).get(*index).map_or("", |p| p.name),
+            PresetChoice::Factory(index) => zestloops_dsp::presets(kind.id).get(*index).map_or("", |p| p.name),
             PresetChoice::Own(name) | PresetChoice::Bay(name) => name,
         };
         self.edit("Choose preset", |p| {

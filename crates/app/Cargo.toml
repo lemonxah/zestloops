@@ -1,5 +1,5 @@
 [package]
-name = "zeststepper"
+name = "zestloops"
 description = "A music production program for Linux"
 version.workspace = true
 edition.workspace = true
@@ -7,19 +7,19 @@ rust-version.workspace = true
 license.workspace = true
 
 [lib]
-name = "zeststepper"
+name = "zestloops"
 path = "src/lib.rs"
 
 [[bin]]
-name = "zeststepper"
+name = "zestloops"
 path = "src/main.rs"
 
 [dependencies]
-zeststepper-model.workspace = true
-zeststepper-dsp.workspace = true
-zeststepper-engine.workspace = true
-zeststepper-audio.workspace = true
-zeststepper-link.workspace = true
+zestloops-model.workspace = true
+zestloops-dsp.workspace = true
+zestloops-engine.workspace = true
+zestloops-audio.workspace = true
+zestloops-link.workspace = true
 zest-host-ipc.workspace = true
 log.workspace = true
 serde.workspace = true

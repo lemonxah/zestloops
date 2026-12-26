@@ -2,8 +2,8 @@ use std::collections::{HashMap, HashSet};
 use std::ops::Deref;
 use std::sync::Arc;
 
-use zeststepper_dsp::{Sample, stretch};
-use zeststepper_model::{ClipSource, Playback, Project, SampleId, Sound};
+use zestloops_dsp::{Sample, stretch};
+use zestloops_model::{ClipSource, Playback, Project, SampleId, Sound};
 
 pub type StretchKey = (SampleId, u32);
 

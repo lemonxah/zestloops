@@ -1,4 +1,4 @@
-use zeststepper_dsp::common::{Smooth, db_to_gain};
+use zestloops_dsp::common::{Smooth, db_to_gain};
 
 use crate::graph::{PORT_FRAMES, Stereo};
 

@@ -1,9 +1,9 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use zeststepper_dsp::{ParamSpec, Scale};
-use zeststepper_engine::PluginOwner;
-use zeststepper_model::{ClipSource, Device, ParamOwner, ParamTarget, PatternId, Project, Source, Tick};
+use zestloops_dsp::{ParamSpec, Scale};
+use zestloops_engine::PluginOwner;
+use zestloops_model::{ClipSource, Device, ParamOwner, ParamTarget, PatternId, Project, Source, Tick};
 
 use crate::app::{App, Learning};
 use crate::edit::free_lane;
@@ -270,7 +270,7 @@ impl App {
         let owner = self.picked_part().or_else(|| self.open_owner());
         let knob = |number: usize| {
             let name = match owner?.device(project)? {
-                Device::BuiltIn { kind, .. } => zeststepper_dsp::device(kind)?.params.get(number)?.id.to_string(),
+                Device::BuiltIn { kind, .. } => zestloops_dsp::device(kind)?.params.get(number)?.id.to_string(),
                 Device::Plugin(_) => number.to_string(),
                 Device::Patch(_) => return None,
             };
@@ -360,7 +360,7 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use zeststepper_model::Project;
+    use zestloops_model::Project;
 
     use super::*;
 

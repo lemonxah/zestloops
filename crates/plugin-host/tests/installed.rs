@@ -3,11 +3,11 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use zest_host_ipc::{CatalogEntry, ScanMessage};
-use zeststepper_engine::plugins::PluginStatus;
-use zeststepper_engine::{Controller, Engine, PlayMode, PluginOwner, SampleBank};
-use zeststepper_model::{ChannelId, Device, PluginRef, Project};
+use zestloops_engine::plugins::PluginStatus;
+use zestloops_engine::{Controller, Engine, PlayMode, PluginOwner, SampleBank};
+use zestloops_model::{ChannelId, Device, PluginRef, Project};
 
-const HOST: &str = env!("CARGO_BIN_EXE_zeststepper-plugin-host");
+const HOST: &str = env!("CARGO_BIN_EXE_zestloops-plugin-host");
 
 fn scan() -> Vec<CatalogEntry> {
     let standard = serde_json::json!({ "standard": true, "extra": [] });
@@ -16,7 +16,7 @@ fn scan() -> Vec<CatalogEntry> {
     loop {
         match scan.messages.recv_timeout(Duration::from_secs(120)).expect("the scan finishes") {
             ScanMessage::Progress { .. } => {}
-            ScanMessage::Complete { plugins } => return zeststepper_link::without_duplicates(plugins),
+            ScanMessage::Complete { plugins } => return zestloops_link::without_duplicates(plugins),
         }
     }
 }
@@ -74,7 +74,7 @@ fn play(entry: &CatalogEntry) -> Result<(f32, Duration), String> {
 fn installed_zestkeys_instruments_make_sound() {
     let found = scan();
     println!("{} plugins", found.len());
-    let keys: Vec<_> = found.iter().filter(|e| zeststepper_link::is_zestkeys(e)).collect();
+    let keys: Vec<_> = found.iter().filter(|e| zestloops_link::is_zestkeys(e)).collect();
     assert!(!keys.is_empty(), "ZestKeys is not installed");
     let mut quiet = Vec::new();
     for entry in keys {
@@ -88,7 +88,7 @@ fn installed_zestkeys_instruments_make_sound() {
 }
 
 fn sung(entry: &CatalogEntry, fine: f32, pan: f32, slide: Option<u8>) -> Option<(Vec<f32>, f32)> {
-    use zeststepper_model::Note;
+    use zestloops_model::Note;
     let mut project = Project::empty();
     let plugin = PluginRef {
         format: entry.key.format.clone(),
@@ -102,7 +102,7 @@ fn sung(entry: &CatalogEntry, fine: f32, pan: f32, slide: Option<u8>) -> Option<
     let mut notes = vec![Note { fine, pan, ..Note::new(0, 3600, 57) }];
     notes.extend(slide.map(|key| Note { slide: true, ..Note::new(1440, 240, key) }));
     project.set_notes(pattern, channel, notes);
-    let settings = zeststepper_engine::render::Settings {
+    let settings = zestloops_engine::render::Settings {
         rate: 48_000.0,
         mode: PlayMode::Pattern(pattern),
         start: 0.0,
@@ -110,7 +110,7 @@ fn sung(entry: &CatalogEntry, fine: f32, pan: f32, slide: Option<u8>) -> Option<
         stems: Vec::new(),
     };
     let (mut left, mut right) = (Vec::new(), Vec::new());
-    zeststepper_engine::render::render(&Arc::new(project), &SampleBank::new(), &settings, Some(HOST.into()), &mut |_| true, &mut |out| {
+    zestloops_engine::render::render(&Arc::new(project), &SampleBank::new(), &settings, Some(HOST.into()), &mut |_| true, &mut |out| {
         left.extend_from_slice(out.left);
         right.extend_from_slice(out.right);
         Ok(())
@@ -119,8 +119,8 @@ fn sung(entry: &CatalogEntry, fine: f32, pan: f32, slide: Option<u8>) -> Option<
     let loud = |side: &[f32]| side.iter().map(|x| x * x).sum::<f32>().sqrt();
     let balance = loud(&right) / loud(&left).max(1e-9);
     left.iter_mut().zip(&right).for_each(|(l, r)| *l += r);
-    let sound = zeststepper_dsp::Sample::mono(left, 48_000.0);
-    let tune = zeststepper_dsp::voice::Tune::find(&sound);
+    let sound = zestloops_dsp::Sample::mono(left, 48_000.0);
+    let tune = zestloops_dsp::voice::Tune::find(&sound);
     Some((tune.notes.iter().map(|n| n.key).collect(), balance))
 }
 
@@ -131,7 +131,7 @@ fn installed_synths_follow_the_pitch_and_pan_of_a_note() {
     let known = ["Surge XT", "Vital", "Odin2"];
     let mut follows = Vec::new();
     let mut silent = Vec::new();
-    for entry in found.iter().filter(|e| known.contains(&e.name.as_str()) || zeststepper_link::is_zestkeys(e)) {
+    for entry in found.iter().filter(|e| known.contains(&e.name.as_str()) || zestloops_link::is_zestkeys(e)) {
         let (Some(plain), Some(fine), Some(slid)) = (sung(entry, 0.0, 0.0, None), sung(entry, 40.0, 0.8, None), sung(entry, 0.0, 0.0, Some(64))) else { continue };
         if plain.1 == 0.0 {
             silent.push(entry.name.clone());
@@ -153,10 +153,10 @@ fn installed_synths_follow_the_pitch_and_pan_of_a_note() {
 #[test]
 #[ignore = "uses the plugins that are installed on this computer"]
 fn an_installed_instrument_plays_inside_a_patch() {
-    use zeststepper_model::Note;
-    use zeststepper_model::patch::{PATCH_IN, PATCH_OUT, Patch, Wire};
+    use zestloops_model::Note;
+    use zestloops_model::patch::{PATCH_IN, PATCH_OUT, Patch, Wire};
     let found = scan();
-    let entry = found.iter().find(|e| zeststepper_link::is_zestkeys(e) && e.key.format == "CLAP").or_else(|| found.iter().find(|e| e.name == "Surge XT"));
+    let entry = found.iter().find(|e| zestloops_link::is_zestkeys(e) && e.key.format == "CLAP").or_else(|| found.iter().find(|e| e.name == "Surge XT"));
     let entry = entry.expect("an instrument is installed");
     let plugin = Device::Plugin(PluginRef {
         format: entry.key.format.clone(),
@@ -170,7 +170,7 @@ fn an_installed_instrument_plays_inside_a_patch() {
         let channel = project.add_channel("Test", device);
         let pattern = project.patterns[0].id;
         project.set_notes(pattern, channel, vec![Note::new(0, 1920, 60)]);
-        let settings = zeststepper_engine::render::Settings {
+        let settings = zestloops_engine::render::Settings {
             rate: 48_000.0,
             mode: PlayMode::Pattern(pattern),
             start: 0.0,
@@ -178,7 +178,7 @@ fn an_installed_instrument_plays_inside_a_patch() {
             stems: Vec::new(),
         };
         let mut peak = 0.0f32;
-        zeststepper_engine::render::render(&Arc::new(project), &SampleBank::new(), &settings, Some(HOST.into()), &mut |_| true, &mut |out| {
+        zestloops_engine::render::render(&Arc::new(project), &SampleBank::new(), &settings, Some(HOST.into()), &mut |_| true, &mut |out| {
             peak = out.left.iter().chain(out.right).fold(peak, |a, x| a.max(x.abs()));
             Ok(())
         })
@@ -239,7 +239,7 @@ fn the_arpeggiator_of_zestkeys_follows_the_tempo_of_the_song() {
     let channel = project.add_channel("Synth", Device::Plugin(plugin_ref(entry)));
     let params = {
         let (controller, _engine) = start(project, channel).unwrap();
-        let plugin = controller.plugins.get(zeststepper_engine::PluginOwner::Channel(channel)).unwrap();
+        let plugin = controller.plugins.get(zestloops_engine::PluginOwner::Channel(channel)).unwrap();
         println!("{:?}", plugin.led());
         let index = |name: &str| plugin.params.iter().find(|p| p.name == name).unwrap().index;
         [("Arpeggiator", 1.0), ("Decay", 0.12), ("Sustain", 0.0), ("Release", 0.0), ("Echo", 0.0), ("Chorus", 0.0)].map(|(n, v)| (index(n), v))
@@ -250,11 +250,11 @@ fn the_arpeggiator_of_zestkeys_follows_the_tempo_of_the_song() {
         project.bpm = bpm;
         let channel = project.add_channel("Synth", Device::Plugin(plugin));
         let pattern = project.patterns[0].id;
-        project.set_notes(pattern, channel, vec![zeststepper_model::Note::new(0, 3840, 60)]);
+        project.set_notes(pattern, channel, vec![zestloops_model::Note::new(0, 3840, 60)]);
         let mode = PlayMode::Pattern(pattern);
-        let settings = zeststepper_engine::render::Settings { rate: 48_000.0, mode, start: 0.0, longest_tail: 0.0, stems: Vec::new() };
+        let settings = zestloops_engine::render::Settings { rate: 48_000.0, mode, start: 0.0, longest_tail: 0.0, stems: Vec::new() };
         let mut sound = Vec::new();
-        zeststepper_engine::render::render(&Arc::new(project), &SampleBank::new(), &settings, Some(HOST.into()), &mut |_| true, &mut |out| {
+        zestloops_engine::render::render(&Arc::new(project), &SampleBank::new(), &settings, Some(HOST.into()), &mut |_| true, &mut |out| {
             sound.extend_from_slice(out.left);
             Ok(())
         })
@@ -282,8 +282,8 @@ fn the_arpeggiator_of_zestkeys_follows_the_tempo_of_the_song() {
 #[ignore = "uses the plugins that are installed on this computer"]
 fn a_program_change_chooses_a_preset_of_zestkeys_and_is_saved() {
     use std::time::Instant;
-    use zeststepper_engine::PluginOwner;
-    use zeststepper_engine::plugins::{PluginNotice, PluginStatus, apply_notice};
+    use zestloops_engine::PluginOwner;
+    use zestloops_engine::plugins::{PluginNotice, PluginStatus, apply_notice};
     let found = scan();
     let entry = found.iter().find(|e| e.name == "ZestKeys Piano" && e.key.format == "CLAP").expect("ZestKeys Piano is installed");
     println!("{}", entry.key.uri);
@@ -293,10 +293,10 @@ fn a_program_change_chooses_a_preset_of_zestkeys_and_is_saved() {
     let owner = PluginOwner::Channel(channel);
     let mut project = Arc::new(project);
     let start = |project: &mut Arc<Project>, program: Option<u8>| -> Vec<(usize, f32)> {
-        let (mut controller, mut engine) = zeststepper_engine::Controller::new(48_000.0, Some(HOST.into()), Arc::new(|| {}), false);
+        let (mut controller, mut engine) = zestloops_engine::Controller::new(48_000.0, Some(HOST.into()), Arc::new(|| {}), false);
         controller.sync(project, mode, &SampleBank::new());
         let end = Instant::now() + Duration::from_secs(30);
-        let mut run = |controller: &mut zeststepper_engine::Controller, project: &mut Arc<Project>, blocks: usize| {
+        let mut run = |controller: &mut zestloops_engine::Controller, project: &mut Arc<Project>, blocks: usize| {
             for _ in 0..blocks {
                 let notices = controller.poll().plugins;
                 for notice in &notices {

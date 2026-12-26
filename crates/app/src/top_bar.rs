@@ -1,6 +1,6 @@
 use iced::widget::{column, container, row, space};
 use iced::{Alignment, Element, Length, Size};
-use zeststepper_model::{Meter, ParamOwner, PatternId};
+use zestloops_model::{Meter, ParamOwner, PatternId};
 
 use crate::app::{App, MeterKey};
 use crate::kit::{SMALL, Shape, TEXT, choose, control, icon_button, label, menu_button, meter, press_at, text_button, tip};

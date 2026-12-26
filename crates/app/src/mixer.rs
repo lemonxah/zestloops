@@ -1,6 +1,6 @@
 use iced::widget::{button, column, container, row, scrollable, space};
 use iced::{Alignment, Element, Length, Size, Theme};
-use zeststepper_model::{EffectSlot, MixerTrack, TrackId, TrackSource};
+use zestloops_model::{EffectSlot, MixerTrack, TrackId, TrackSource};
 
 use crate::app::{App, MeterKey};
 use crate::drag::Spot;

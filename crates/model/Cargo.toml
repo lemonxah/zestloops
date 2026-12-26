@@ -1,5 +1,5 @@
 [package]
-name = "zeststepper-model"
+name = "zestloops-model"
 description = "Project data, editing, undo and the project file format"
 version.workspace = true
 edition.workspace = true

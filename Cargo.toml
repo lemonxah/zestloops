@@ -10,11 +10,11 @@ rust-version = "1.97"
 license = "GPL-3.0-only"
 
 [workspace.dependencies]
-zeststepper-model = { path = "crates/model" }
-zeststepper-dsp = { path = "crates/dsp" }
-zeststepper-engine = { path = "crates/engine" }
-zeststepper-audio = { path = "crates/audio" }
-zeststepper-link = { path = "crates/link" }
+zestloops-model = { path = "crates/model" }
+zestloops-dsp = { path = "crates/dsp" }
+zestloops-engine = { path = "crates/engine" }
+zestloops-audio = { path = "crates/audio" }
+zestloops-link = { path = "crates/link" }
 zest-host = { git = "https://github.com/lemonxah/zest-host", rev = "5e6e93d0d0ac72a0911ad438525486b4d9b1355f" }
 zest-host-ipc = { git = "https://github.com/lemonxah/zest-host", rev = "5e6e93d0d0ac72a0911ad438525486b4d9b1355f" }
 zestbay-ctl = { path = "../zestbay/crates/zestbay-ctl" }

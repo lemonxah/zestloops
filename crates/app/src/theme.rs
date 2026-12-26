@@ -127,7 +127,7 @@ pub fn set_dark(dark: bool) {
 fn desktop_file() -> Option<PathBuf> {
     let own = crate::settings::config_dir();
     let base = own.parent()?;
-    ["zeststepper", "zestbay"].iter().map(|p| base.join(p).join("themes").join("zesthue.css")).find(|p| p.is_file())
+    ["zestloops", "zestbay"].iter().map(|p| base.join(p).join("themes").join("zesthue.css")).find(|p| p.is_file())
 }
 
 pub fn desktop_changed() -> Option<SystemTime> {
@@ -196,7 +196,7 @@ pub fn choose(name: &str) {
 pub fn iced_theme() -> Theme {
     let c = colors();
     Theme::custom(
-        "ZestStepper",
+        "ZestLoops",
         iced::theme::Palette {
             background: c.canvas,
             text: c.text,

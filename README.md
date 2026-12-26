@@ -1,6 +1,10 @@
-# ZestStepper
+# ZestLoops
 
-ZestStepper is a pattern-based music production program for Linux, written in Rust with an iced interface. Songs are made from step patterns, notes, audio clips and automation, arranged on a timeline and mixed on mixer tracks with effects and plugins.
+<p align="center">
+  <img src="images/zestloops-logo.svg" alt="ZestLoops" width="420">
+</p>
+
+ZestLoops is a pattern-based music production program for Linux, written in Rust with an iced interface. Songs are made from step patterns, notes, audio clips and automation, arranged on a timeline and mixed on mixer tracks with effects and plugins.
 
 Version 0.1.0. It has not been released, and there are no packages.
 
@@ -25,7 +29,7 @@ Effects: Equaliser, Filter, Compressor, Limiter, Gate, Multiband Compressor, Tra
 
 A Patch holds up to 64 instruments and effects with their own wires, key ranges and velocity ranges. Drum Pads are a patch shown as pads.
 
-Plugins: CLAP, VST3, VST2, LV2 and LADSPA. Each plugin runs in its own process. When one stops, the rest keeps playing and the plugin can be started again. Presets for plugins can be saved and loaded in ZestStepper. A plugin that has its own tempo knob can follow the tempo of the song: tick "Song tempo" on its page.
+Plugins: CLAP, VST3, VST2, LV2 and LADSPA. Each plugin runs in its own process. When one stops, the rest keeps playing and the plugin can be started again. Presets for plugins can be saved and loaded in ZestLoops. A plugin that has its own tempo knob can follow the tempo of the song: tick "Song tempo" on its page.
 
 [docs/plan.md](docs/plan.md) lists what is not done.
 
@@ -35,7 +39,7 @@ Neither program is required.
 
 | Installed | Result |
 | --- | --- |
-| [ZestBay](https://github.com/lemonxah/zestbay) | ZestStepper sends its tempo and time signature to ZestBay. ZestBay's plugins follow play, stop and position.<br>ZestStepper's commands can be bound to keys, OSC and the tray in ZestBay.<br>Connections that ZestBay's exclusive mode removes are made again through ZestBay.<br>ZestBay's extra plugin folders are scanned, and its plugin presets are offered.<br>A project can name a ZestBay session. ZestStepper asks whether to switch when the project is opened.<br>The plugins of a mixer track can be moved to ZestBay |
+| [ZestBay](https://github.com/lemonxah/zestbay) | ZestLoops sends its tempo and time signature to ZestBay. ZestBay's plugins follow play, stop and position.<br>ZestLoops' commands can be bound to keys, OSC and the tray in ZestBay.<br>Connections that ZestBay's exclusive mode removes are made again through ZestBay.<br>ZestBay's extra plugin folders are scanned, and its plugin presets are offered.<br>A project can name a ZestBay session. ZestLoops asks whether to switch when the project is opened.<br>The plugins of a mixer track can be moved to ZestBay |
 | ZestKeys | Its instruments are listed in their own group in the browser. ZestKeys Drums shows the drum names on the keys in the note editor.<br>The template "ZestKeys band" starts a project with its drums, bass, piano and strings.<br>The plugin's page chooses its factory presets, by name if the installed ZestKeys provides the names and by number if not.<br>The tempo knobs of ZestKeys Guitar and ZestKeys Synth follow the song. This can be switched off on the plugin's page |
 
 ## Requirements
@@ -64,13 +68,13 @@ just run
 `just install` copies the program into `/usr` with `sudo`. `just uninstall` removes it. `just` lists all commands.
 
 ```
-zeststepper [--no-audio] [PROJECT]
-zeststepper do COMMAND
+zestloops [--no-audio] [PROJECT]
+zestloops do COMMAND
 ```
 
-`PROJECT` is a `.zeststep` project, a `.dawproject` file or a MIDI file. `--no-audio` runs without a sound server.
+`PROJECT` is a `.zestloops` project, a `.dawproject` file or a MIDI file. `--no-audio` runs without a sound server.
 
-`do` sends a command to the ZestStepper that is running, for example `zeststepper do play`. `zeststepper do list` lists the commands. They can be bound to keys of the desktop.
+`do` sends a command to the ZestLoops that is running, for example `zestloops do play`. `zestloops do list` lists the commands. They can be bound to keys of the desktop.
 
 ## First song
 
@@ -212,7 +216,7 @@ MIDI Out sends the notes of a channel to the port `midi_out`. Connect it to a MI
 The effect External Insert sends the sound of a track to an external effect and takes it back:
 
 1. Choose "Send to" and "Comes back from", or connect the ports with a patchbay.
-2. Press "Measure the round trip". ZestStepper plays a click through the effect and sets the delay, so that the track stays in time with the others.
+2. Press "Measure the round trip". ZestLoops plays a click through the effect and sets the delay, so that the track stays in time with the others.
 
 Measure again after changing the buffer size. When nothing is connected to the return, the sound passes unchanged.
 
@@ -222,16 +226,16 @@ Measure again after changing the buffer size. When nothing is connected to the r
 
 | Path | Contents |
 | --- | --- |
-| `~/.config/zeststepper/settings.json` | Settings |
-| `~/.cache/zeststepper/plugins.json` | Plugins found by the last scan |
-| `~/.local/state/zeststepper/autosave.zeststep` | Automatic copy of unsaved work |
-| `~/.local/share/zeststepper/presets` | Your presets for devices, patches and mixer tracks |
-| `~/.local/share/zeststepper/scripts` | Your note scripts |
-| `~/.local/share/zeststepper/controllers` | Your controller scripts |
-| `~/.local/share/zeststepper/templates` | Your project templates |
-| `~/.local/share/zeststepper/recordings` | Recorded and rendered audio |
+| `~/.config/zestloops/settings.json` | Settings |
+| `~/.cache/zestloops/plugins.json` | Plugins found by the last scan |
+| `~/.local/state/zestloops/autosave.zestloops` | Automatic copy of unsaved work |
+| `~/.local/share/zestloops/presets` | Your presets for devices, patches and mixer tracks |
+| `~/.local/share/zestloops/scripts` | Your note scripts |
+| `~/.local/share/zestloops/controllers` | Your controller scripts |
+| `~/.local/share/zestloops/templates` | Your project templates |
+| `~/.local/share/zestloops/recordings` | Recorded and rendered audio |
 
-A `.zeststep` file is a zip with the project as JSON, the plugin states and the samples. The last ten versions of a project are kept in a folder beside it that ends in `.backups`.
+A `.zestloops` file is a zip with the project as JSON, the plugin states and the samples. The last ten versions of a project are kept in a folder beside it that ends in `.backups`.
 
 The palette "zesthue" follows the colours of the desktop when zesthue is installed.
 
@@ -265,4 +269,4 @@ just test-installed
 
 ## Licence
 
-GPL-3.0-only, see [LICENSE](LICENSE). `crates/plugin-host` is under the MIT licence, see [its licence](crates/plugin-host/LICENSE). Songs made with ZestStepper belong to the person who made them.
+GPL-3.0-only, see [LICENSE](LICENSE). `crates/plugin-host` is under the MIT licence, see [its licence](crates/plugin-host/LICENSE). Songs made with ZestLoops belong to the person who made them.

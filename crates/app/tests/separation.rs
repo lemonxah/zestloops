@@ -1,11 +1,11 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use zeststepper::stems;
-use zeststepper_dsp::Sample;
-use zeststepper_engine::render::{Settings, render};
-use zeststepper_engine::{bank::SampleBank, score::PlayMode};
-use zeststepper_model::{Note, Project, SampleId, TrackId};
+use zestloops::stems;
+use zestloops_dsp::Sample;
+use zestloops_engine::render::{Settings, render};
+use zestloops_engine::{bank::SampleBank, score::PlayMode};
+use zestloops_model::{Note, Project, SampleId, TrackId};
 
 const RATE: f32 = 44_100.0;
 
@@ -20,7 +20,7 @@ fn song() -> Project {
     project.set_notes(pattern, ids[4], chord.to_vec());
     let lane = project.lanes[0].id;
     for bar in 0..5 {
-        project.add_clip(lane, bar * 3840, 3840, zeststepper_model::ClipSource::Pattern(pattern));
+        project.add_clip(lane, bar * 3840, 3840, zestloops_model::ClipSource::Pattern(pattern));
     }
     project
 }
@@ -31,7 +31,7 @@ fn likeness(a: &[f32], b: &[f32]) -> f32 {
 }
 
 fn load(path: &Path) -> Vec<f32> {
-    let Ok(loaded) = zeststepper::samples::load(SampleId(1), path.to_path_buf(), None) else { panic!("{path:?}") };
+    let Ok(loaded) = zestloops::samples::load(SampleId(1), path.to_path_buf(), None) else { panic!("{path:?}") };
     loaded.sample.left.to_vec()
 }
 
@@ -58,7 +58,7 @@ fn demucs_takes_the_drums_out_of_a_mix() {
     })
     .unwrap();
     let [mix, drums, chord] = [0, 1, 2].map(|i| sounds[i].clone());
-    let folder = std::env::temp_dir().join(format!("zeststepper-demucs-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("zestloops-demucs-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     let parts = stems::separate(Path::new("demucs"), &Sample::mono(mix.clone(), RATE), &folder, "mix").unwrap();
     let part = |name: &str| load(&parts.iter().find(|p| p.0 == name).unwrap().1);

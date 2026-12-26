@@ -5,18 +5,18 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use iced::Task;
-use zeststepper_audio::wav::{Depth, WavFile};
-use zeststepper_audio::{Format, sample_file};
-use zeststepper_dsp::analysis::{Loudness, Reading};
-use zeststepper_engine::plugins::apply_notice;
-use zeststepper_engine::render::{self, Output};
-use zeststepper_engine::shared::AtomicF32;
-use zeststepper_engine::plugins::PluginNotice;
-use zeststepper_engine::{PlayMode, SampleBank};
-use zeststepper_model::file::{self, EXTENSION, SampleData};
-use zeststepper_model::dawproject::{self, Imported, SoundFile};
-use zeststepper_model::midi_file::{self, MidiSong, Part};
-use zeststepper_model::{Device, History, Project, SampleId, TrackId};
+use zestloops_audio::wav::{Depth, WavFile};
+use zestloops_audio::{Format, sample_file};
+use zestloops_dsp::analysis::{Loudness, Reading};
+use zestloops_engine::plugins::apply_notice;
+use zestloops_engine::render::{self, Output};
+use zestloops_engine::shared::AtomicF32;
+use zestloops_engine::plugins::PluginNotice;
+use zestloops_engine::{PlayMode, SampleBank};
+use zestloops_model::file::{self, EXTENSION, SampleData};
+use zestloops_model::dawproject::{self, Imported, SoundFile};
+use zestloops_model::midi_file::{self, MidiSong, Part};
+use zestloops_model::{Device, History, Project, SampleId, TrackId};
 
 use crate::app::App;
 use crate::dialogs::{Dialog, ExportForm, Job};
@@ -142,7 +142,7 @@ pub fn export(job: ExportJob) -> Result<String, String> {
         &project,
         &samples,
         &settings,
-        zeststepper_link::host_program(),
+        zestloops_link::host_program(),
         &mut |done| {
             job.progress.store(done.clamp(0.0, 1.0) * 0.9);
             !job.cancel.load(Ordering::Relaxed)
@@ -246,7 +246,7 @@ impl App {
 
     pub fn choose_project(&self) -> Task<Message> {
         let kinds = &[EXTENSION, dawproject::EXTENSION, "mid", "midi"];
-        Task::perform(pick_file(self.own_folder(), "Open a project", "ZestStepper project", kinds), |path| path.map_or(Message::Nothing, Message::OpenPath))
+        Task::perform(pick_file(self.own_folder(), "Open a project", "ZestLoops project", kinds), |path| path.map_or(Message::Nothing, Message::OpenPath))
     }
 
     pub fn open_any(&mut self, path: PathBuf) -> Task<Message> {
@@ -280,7 +280,7 @@ impl App {
     pub fn zestkeys_band(&self) -> Option<Project> {
         let mut project = Project::empty();
         for name in BAND {
-            let known = |e: &&zest_host_ipc::CatalogEntry| zeststepper_link::is_zestkeys(e) && e.name.ends_with(name);
+            let known = |e: &&zest_host_ipc::CatalogEntry| zestloops_link::is_zestkeys(e) && e.name.ends_with(name);
             let Some(entry) = self.catalog.iter().find(known) else { continue };
             let (_, device) = self.device_of(&DeviceChoice::Plugin(entry.key.clone()))?;
             let (channel, track) = (project.add_channel(name, device), project.add_track(name));
@@ -366,7 +366,7 @@ impl App {
     pub fn replace_project(&mut self, project: Project, path: Option<PathBuf>, data: SampleData) -> Task<Message> {
         self.audio_takes.clear();
         let _ = self.stop();
-        self.controller.send(zeststepper_engine::engine::Message::Seek(0.0));
+        self.controller.send(zestloops_engine::engine::Message::Seek(0.0));
         self.controller.plugins.clear();
         self.samples = Samples::default();
         self.placing.clear();
@@ -383,7 +383,7 @@ impl App {
         self.bay_sessions.offers = self.project().bay_session.is_some();
         self.ask_sessions();
         self.notes = Default::default();
-        self.song = crate::song::SongView::new(zeststepper_model::ClipSource::Pattern(self.pattern));
+        self.song = crate::song::SongView::new(zestloops_model::ClipSource::Pattern(self.pattern));
         self.after_edit();
         self.show_notes();
         self.choose_live();
@@ -400,7 +400,7 @@ impl App {
 
     pub fn save_as(&mut self) -> Task<Message> {
         let name = format!("{}.{EXTENSION}", self.project_name());
-        Task::perform(save_file(self.own_folder(), "Save the project", "ZestStepper project", EXTENSION, name), Message::SaveTo)
+        Task::perform(save_file(self.own_folder(), "Save the project", "ZestLoops project", EXTENSION, name), Message::SaveTo)
     }
 
     pub fn save_to(&mut self, path: PathBuf) -> Task<Message> {
@@ -538,7 +538,7 @@ impl App {
                 p.name = name;
             }
             if let Some(bpm) = song.bpm {
-                project.bpm = bpm.clamp(zeststepper_model::time::MIN_BPM, zeststepper_model::time::MAX_BPM);
+                project.bpm = bpm.clamp(zestloops_model::time::MIN_BPM, zestloops_model::time::MAX_BPM);
             }
             for part in song.parts {
                 let drums = part.channel == 9;
@@ -553,7 +553,7 @@ impl App {
             pattern
         });
         self.pattern = pattern;
-        self.song.brush = zeststepper_model::ClipSource::Pattern(pattern);
+        self.song.brush = zestloops_model::ClipSource::Pattern(pattern);
         self.send_tempo();
         self.sync();
         self.toast(format!("Imported {count} parts"));

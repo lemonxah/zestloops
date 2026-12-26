@@ -1,9 +1,9 @@
-use zeststepper_dsp::{ParamSpec, Scale, device};
-use zeststepper_engine::controller::PART;
-use zeststepper_engine::{PluginOwner, Plugins};
-use zeststepper_model::patch::split_param;
-use zeststepper_model::sound::BEATS;
-use zeststepper_model::{
+use zestloops_dsp::{ParamSpec, Scale, device};
+use zestloops_engine::controller::PART;
+use zestloops_engine::{PluginOwner, Plugins};
+use zestloops_model::patch::split_param;
+use zestloops_model::sound::BEATS;
+use zestloops_model::{
     Channel, ChannelId, ClipSource, Device, ModulatorId, Order, ParamOwner, ParamTarget, Project, SlotId, Sound, Source,
     TICKS_PER_QUARTER, TICKS_PER_STEP, Tick, TrackId, Wave,
 };
@@ -430,7 +430,7 @@ mod tests {
         assert_eq!(text(WIDTH, 1.5), "150%");
         assert_eq!((ORDERS.len(), WAVES.len(), LENGTH_NAMES.len()), (Order::ALL.len(), Wave::ALL.len(), LENGTH_TICKS.len()));
         assert!(Order::ALL.iter().zip(ORDERS).all(|(o, n)| o.name() == *n) && Wave::ALL.iter().zip(WAVES).all(|(w, n)| w.name() == *n));
-        for kind in zeststepper_dsp::DEVICES {
+        for kind in zestloops_dsp::DEVICES {
             for spec in kind.params {
                 assert_eq!(text(*spec, spec.default), spec.text(spec.default), "{} {}", kind.id, spec.id);
             }

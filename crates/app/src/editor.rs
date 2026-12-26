@@ -3,10 +3,10 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use iced::Task;
-use zeststepper_dsp::voice::Tune;
-use zeststepper_dsp::{Sample, split, trim};
-use zeststepper_engine::engine::Message as Command;
-use zeststepper_model::{ClipSource, Note, SampleId, TICKS_PER_QUARTER, Tick};
+use zestloops_dsp::voice::Tune;
+use zestloops_dsp::{Sample, split, trim};
+use zestloops_engine::engine::Message as Command;
+use zestloops_model::{ClipSource, Note, SampleId, TICKS_PER_QUARTER, Tick};
 
 use crate::app::App;
 use crate::bounce::write_sample;

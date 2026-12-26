@@ -106,7 +106,7 @@ static DESCRIPTOR: Descriptor = Descriptor {
     label: c"test_gain".as_ptr(),
     properties: 0,
     name: c"Test Gain".as_ptr(),
-    maker: c"ZestStepper".as_ptr(),
+    maker: c"ZestLoops".as_ptr(),
     copyright: c"MIT".as_ptr(),
     port_count: 7,
     ports: PORTS.as_ptr(),

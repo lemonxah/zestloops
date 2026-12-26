@@ -156,7 +156,7 @@ mod tests {
 
     #[test]
     fn every_format_that_is_available_can_be_read_back() {
-        let folder = std::env::temp_dir().join(format!("zeststepper-encode-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("zestloops-encode-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let tone: Vec<f32> = (0..48_000).map(|i| (i as f32 * 0.05).sin() * 0.25).collect();
         let from = folder.join("from.wav");

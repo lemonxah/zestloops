@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 use zest_host_ipc::CatalogEntry;
-use zeststepper_audio::Route;
+use zestloops_audio::Route;
 
 use crate::record::{AtEnd, Begins};
 use crate::windows::PageSize;
@@ -91,7 +91,7 @@ fn home() -> PathBuf {
 
 fn folder(variable: &str, fallback: &str) -> PathBuf {
     let base = std::env::var_os(variable).map(PathBuf::from).filter(|p| p.is_absolute());
-    base.unwrap_or_else(|| home().join(fallback)).join("zeststepper")
+    base.unwrap_or_else(|| home().join(fallback)).join("zestloops")
 }
 
 pub fn config_dir() -> PathBuf {
@@ -127,7 +127,7 @@ pub fn recordings_dir() -> PathBuf {
 }
 
 pub fn autosave_path() -> PathBuf {
-    state_dir().join("autosave.zeststep")
+    state_dir().join("autosave.zestloops")
 }
 
 fn write(path: PathBuf, value: &impl Serialize) {

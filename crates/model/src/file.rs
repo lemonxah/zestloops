@@ -8,7 +8,7 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 use crate::project::{FORMAT_VERSION, Project, SampleId};
 
-pub const EXTENSION: &str = "zeststep";
+pub const EXTENSION: &str = "zestloops";
 const MANIFEST: &str = "project.json";
 const BACKUPS: usize = 10;
 
@@ -155,7 +155,7 @@ mod tests {
     use crate::project::Device;
 
     fn folder(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("zeststepper-{}-{name}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("zestloops-{}-{name}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }
@@ -163,7 +163,7 @@ mod tests {
     #[test]
     fn a_project_comes_back_with_its_samples() {
         let dir = folder("roundtrip");
-        let path = dir.join("song.zeststep");
+        let path = dir.join("song.zestloops");
         let mut project = Project::starter();
         let used = project.add_sample("/sounds/kick & snare.wav".into());
         let unused = project.add_sample("/sounds/unused.wav".into());
@@ -175,16 +175,16 @@ mod tests {
         assert_eq!(loaded.channels, project.channels);
         assert_eq!(samples.get(&used), Some(&vec![1, 2, 3]));
         assert!(loaded.sample(unused).is_none());
-        assert!(!path.with_extension("zeststep.part").exists());
+        assert!(!path.with_extension("zestloops.part").exists());
         std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
     fn a_failed_save_leaves_the_old_file_alone() {
         let dir = folder("failed");
-        let path = dir.join("missing").join("song.zeststep");
+        let path = dir.join("missing").join("song.zestloops");
         assert!(save(&Project::empty(), &path, |_| None).is_err());
-        let damaged = dir.join("damaged.zeststep");
+        let damaged = dir.join("damaged.zestloops");
         std::fs::write(&damaged, "not a project").unwrap();
         assert!(matches!(load(&damaged), Err(FileError::Damaged(_))));
         std::fs::remove_dir_all(dir).unwrap();
@@ -193,7 +193,7 @@ mod tests {
     #[test]
     fn a_file_from_a_newer_version_is_refused() {
         let dir = folder("newer");
-        let path = dir.join("song.zeststep");
+        let path = dir.join("song.zestloops");
         let mut zip = ZipWriter::new(File::create(&path).unwrap());
         zip.start_file(MANIFEST, SimpleFileOptions::default()).unwrap();
         zip.write_all(br#"{"format_version": 99}"#).unwrap();
@@ -205,7 +205,7 @@ mod tests {
     #[test]
     fn backups_are_numbered_and_limited() {
         let dir = folder("backups");
-        let path = dir.join("song.zeststep");
+        let path = dir.join("song.zestloops");
         assert_eq!(back_up(&path).unwrap(), None);
         for i in 0..BACKUPS + 3 {
             std::fs::write(&path, i.to_string()).unwrap();
@@ -213,7 +213,7 @@ mod tests {
         }
         let kept: Vec<_> = std::fs::read_dir(dir.join("song.backups")).unwrap().flatten().collect();
         assert_eq!(kept.len(), BACKUPS);
-        let newest = dir.join("song.backups").join(format!("{}.zeststep", BACKUPS + 3));
+        let newest = dir.join("song.backups").join(format!("{}.zestloops", BACKUPS + 3));
         assert_eq!(std::fs::read_to_string(newest).unwrap(), (BACKUPS + 2).to_string());
         std::fs::remove_dir_all(dir).unwrap();
     }

@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 
-use zeststepper_model::{ChannelId, Note, PatternId, TICKS_PER_QUARTER, Tick};
+use zestloops_model::{ChannelId, Note, PatternId, TICKS_PER_QUARTER, Tick};
 
 pub use crate::engine::LiveNote as Taken;
 use crate::engine::LiveNote;

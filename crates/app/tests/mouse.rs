@@ -1,11 +1,11 @@
 use iced::keyboard::{self, Modifiers};
 use iced::widget::canvas::Program;
 use iced::{Event, Point, Rectangle, Size, mouse};
-use zeststepper::app::{App, Options};
-use zeststepper::message::{Dock, Message, NotesAct, Popup, Snap, SongAct, Tool};
-use zeststepper::notes::{KEYS_WIDTH, RULER, RollState, VELOCITY};
-use zeststepper::song::{HEAD, LanesState};
-use zeststepper_model::{ClipSource, Curve, Note};
+use zestloops::app::{App, Options};
+use zestloops::message::{Dock, Message, NotesAct, Popup, Snap, SongAct, Tool};
+use zestloops::notes::{KEYS_WIDTH, RULER, RollState, VELOCITY};
+use zestloops::song::{HEAD, LanesState};
+use zestloops_model::{ClipSource, Curve, Note};
 
 const ORIGIN: Point = Point::new(100.0, 50.0);
 
@@ -127,7 +127,7 @@ fn notes_are_drawn_moved_resized_and_erased() {
 #[test]
 fn a_chord_a_cut_and_a_band() {
     let mut hand = Hand::new(false);
-    let _ = hand.app.update(Message::Notes(NotesAct::Chord(zeststepper::message::Chord::Minor)));
+    let _ = hand.app.update(Message::Notes(NotesAct::Chord(zestloops::message::Chord::Minor)));
     let _ = hand.app.update(Message::Notes(NotesAct::Length(960)));
     hand.click(hand.note_at(0.0, 60));
     assert_eq!(hand.notes().iter().map(|n| n.key).collect::<Vec<_>>(), [60, 63, 67]);
@@ -244,7 +244,7 @@ fn loops_menus_and_muting_in_the_song() {
     assert!(hand.app.project().lanes[1].mute);
     hand.click(hand.song_at(200.0, 1, 0.5));
     hand.click(hand.song_at(200.0, 1, 0.5));
-    assert_eq!(hand.app.focus, zeststepper::app::Focus::Song);
+    assert_eq!(hand.app.focus, zestloops::app::Focus::Song);
     hand.click(Point::new(hand.song_at(7680.0, 0, 0.0).x, 8.0));
     assert!((hand.app.tick() - 7680.0).abs() < 1.0);
 }
@@ -259,9 +259,9 @@ fn what_is_inside_a_clip_is_moved_and_faded() {
         p.add_clip(lane, 0, 7680, ClipSource::audio(sample, master));
         sample
     });
-    let path = std::env::temp_dir().join(format!("zeststepper-mouse-{}.wav", std::process::id()));
-    zeststepper_audio::wav::write_all(&path, &[0.2; 480_000], &[0.2; 480_000], 48_000, zeststepper_audio::wav::Depth::Sixteen).unwrap();
-    let _ = hand.app.update(Message::SampleLoaded(zeststepper::samples::load(sample, path.clone(), None)));
+    let path = std::env::temp_dir().join(format!("zestloops-mouse-{}.wav", std::process::id()));
+    zestloops_audio::wav::write_all(&path, &[0.2; 480_000], &[0.2; 480_000], 48_000, zestloops_audio::wav::Depth::Sixteen).unwrap();
+    let _ = hand.app.update(Message::SampleLoaded(zestloops::samples::load(sample, path.clone(), None)));
     std::fs::remove_file(path).unwrap();
     let pattern = hand.app.pattern;
     hand.app.edit("pattern", |p| p.add_clip(other, 0, 7680, ClipSource::Pattern(pattern)));
@@ -305,7 +305,7 @@ fn locked_and_folded_tracks_keep_their_clips() {
 fn clips_snap_to_bars_after_a_meter_change() {
     let mut hand = Hand::new(true);
     let _ = hand.app.update(Message::Song(SongAct::Snap(Snap::Bar)));
-    let _ = hand.app.update(Message::Song(SongAct::MeterAt(3840, Some(zeststepper_model::Meter::new(3, 4)))));
+    let _ = hand.app.update(Message::Song(SongAct::MeterAt(3840, Some(zestloops_model::Meter::new(3, 4)))));
     hand.click(hand.song_at(3840.0 + 2880.0 + 100.0, 0, 0.5));
     assert_eq!(hand.app.project().clips[0].start, 3840 + 2880);
     let meters = hand.app.project().meter_map();
@@ -318,7 +318,7 @@ fn clips_snap_to_bars_after_a_meter_change() {
 fn automation_points_are_added_moved_bent_and_removed() {
     let mut hand = Hand::new(true);
     let track = hand.app.project().tracks[1].id;
-    let _ = hand.app.update(Message::Automate(zeststepper::params::track(track, "volume")));
+    let _ = hand.app.update(Message::Automate(zestloops::params::track(track, "volume")));
     let _ = hand.app.update(Message::Song(SongAct::Snap(Snap::Step)));
     let row = 0;
     let points = |hand: &Hand| hand.app.project().automations[0].points.clone();
@@ -349,10 +349,10 @@ fn automation_points_are_added_moved_bent_and_removed() {
 
 #[test]
 fn a_patch_is_wired_with_the_mouse() {
-    use zeststepper::message::DeviceChoice;
-    use zeststepper::patch_view::{BoardState, Pick};
-    use zeststepper_model::patch::{PATCH_IN, PATCH_OUT};
-    use zeststepper_model::{Device, Patch, Wire};
+    use zestloops::message::DeviceChoice;
+    use zestloops::patch_view::{BoardState, Pick};
+    use zestloops_model::patch::{PATCH_IN, PATCH_OUT};
+    use zestloops_model::{Device, Patch, Wire};
     let mut app = App::boot(Options { silent: true, isolated: true, open: None }).0;
     let track = app.project().master().id;
     let _ = app.update(Message::Effect(track, DeviceChoice::Patch(false)));
@@ -384,7 +384,7 @@ fn a_patch_is_wired_with_the_mouse() {
         act(app, "release", to.into());
     };
     let wire = |from, to, key| Wire { from, to, key };
-    let _ = app.update(Message::Patch(zeststepper::message::PatchAct::Add(DeviceChoice::BuiltIn("compressor"), false)));
+    let _ = app.update(Message::Patch(zestloops::message::PatchAct::Add(DeviceChoice::BuiltIn("compressor"), false)));
     let part = patch(&app).parts[0].clone();
     assert_eq!(patch(&app).wires, [wire(PATCH_IN, part.id, false), wire(part.id, PATCH_OUT, false)]);
     assert_eq!(app.pick, Pick::Part(part.id));
@@ -400,7 +400,7 @@ fn a_patch_is_wired_with_the_mouse() {
     drag(&mut app, (part.at.0 + 30.0 + 134.0, part.at.1 + 60.0 + 23.0), (part.at.0 + 60.0, part.at.1 + 70.0));
     assert_eq!(undo(&app), before);
     assert!(app.toasts.is_empty());
-    let _ = app.update(Message::Patch(zeststepper::message::PatchAct::Remove));
+    let _ = app.update(Message::Patch(zestloops::message::PatchAct::Remove));
     assert!(patch(&app).parts.is_empty() && patch(&app).wires.is_empty());
 }
 

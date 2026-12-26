@@ -5,15 +5,15 @@ use futures::StreamExt;
 use iced::Task;
 use iced_runtime::Action;
 use iced_runtime::task::into_stream;
-use zeststepper::app::{App, Options};
-use zeststepper::drag::{DragAct, Load, Spot};
-use zeststepper::message::{BrowserAct, DeviceChoice, EditorAct, ExportAct, Keep, Level, Message, Naming, NotesAct, Page, PresetChoice, SettingsAct, SongAct, What};
-use zeststepper::pads::{How, PadAct};
-use zeststepper::params;
-use zeststepper::record::Begins;
-use zeststepper_audio::{Format, sample_file};
-use zeststepper_audio::wav::{Depth, write_all};
-use zeststepper_model::{ClipSource, Device, ParamOwner};
+use zestloops::app::{App, Options};
+use zestloops::drag::{DragAct, Load, Spot};
+use zestloops::message::{BrowserAct, DeviceChoice, EditorAct, ExportAct, Keep, Level, Message, Naming, NotesAct, Page, PresetChoice, SettingsAct, SongAct, What};
+use zestloops::pads::{How, PadAct};
+use zestloops::params;
+use zestloops::record::Begins;
+use zestloops_audio::{Format, sample_file};
+use zestloops_audio::wav::{Depth, write_all};
+use zestloops_model::{ClipSource, Device, ParamOwner};
 
 struct Runner {
     app: App,
@@ -23,7 +23,7 @@ struct Runner {
 
 impl Runner {
     fn new(name: &str) -> Self {
-        let folder = std::env::temp_dir().join(format!("zeststepper-files-{}-{name}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("zestloops-files-{}-{name}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let app = App::boot(Options { silent: true, isolated: true, open: None }).0;
         Self { app, runtime: tokio::runtime::Runtime::new().unwrap(), folder }
@@ -77,7 +77,7 @@ fn a_project_with_samples_is_saved_and_opened_again() {
     assert_eq!(runner.app.project().samples.len(), 1);
     let clip = runner.app.project().clips[0];
     assert!(matches!(clip.source, ClipSource::Audio { .. }) && clip.length == 960, "{clip:?}");
-    let path = runner.folder.join("song.zeststep");
+    let path = runner.folder.join("song.zestloops");
     assert!(runner.app.history.is_changed());
     runner.send(Message::SaveTo(Some(path.clone())));
     assert!(!runner.app.history.is_changed() && path.is_file(), "{:?}", runner.errors());
@@ -95,10 +95,10 @@ fn a_project_with_samples_is_saved_and_opened_again() {
 
 #[test]
 fn saved_names_keep_their_dots() {
-    let named = |name: &str| zeststepper::files::with_ending(name.into(), "zeststep");
-    assert_eq!(named("/a/Track v1.2"), PathBuf::from("/a/Track v1.2.zeststep"));
-    assert_eq!(named("/a/Song.zeststep"), PathBuf::from("/a/Song.zeststep"));
-    assert_eq!(named("/a/Song.ZESTSTEP"), PathBuf::from("/a/Song.ZESTSTEP"));
+    let named = |name: &str| zestloops::files::with_ending(name.into(), "zestloops");
+    assert_eq!(named("/a/Track v1.2"), PathBuf::from("/a/Track v1.2.zestloops"));
+    assert_eq!(named("/a/Song.zestloops"), PathBuf::from("/a/Song.zestloops"));
+    assert_eq!(named("/a/Song.ZESTLOOPS"), PathBuf::from("/a/Song.ZESTLOOPS"));
 }
 
 #[test]
@@ -109,17 +109,17 @@ fn unsaved_work_is_not_thrown_away_without_asking() {
     runner.send(Message::New);
     assert!(runner.app.dialog.is_some());
     assert_eq!(runner.app.project().patterns.len(), count);
-    runner.app.path = Some(runner.folder.join("kept.zeststep"));
-    runner.send(Message::SaveThen(zeststepper::message::After::New));
+    runner.app.path = Some(runner.folder.join("kept.zestloops"));
+    runner.send(Message::SaveThen(zestloops::message::After::New));
     assert_eq!(runner.app.project().patterns.len(), 1);
-    assert!(runner.folder.join("kept.zeststep").is_file());
+    assert!(runner.folder.join("kept.zestloops").is_file());
     runner.send(Message::AddPattern);
-    let kept = runner.folder.join("kept.zeststep");
+    let kept = runner.folder.join("kept.zestloops");
     runner.send(Message::OpenPath(kept.clone()));
     assert!(runner.app.dialog.is_some() && runner.app.project().patterns.len() == 2);
-    runner.send(Message::Discard(zeststepper::message::After::Open(kept)));
+    runner.send(Message::Discard(zestloops::message::After::Open(kept)));
     assert!(runner.app.dialog.is_none() && runner.app.project().patterns.len() == count);
-    runner.send(Message::OpenPath(runner.folder.join("missing.zeststep")));
+    runner.send(Message::OpenPath(runner.folder.join("missing.zestloops")));
     assert_eq!(runner.errors().len(), 1);
 }
 
@@ -201,7 +201,7 @@ fn recording_over_a_loop_gives_takes() {
     let rate = 44_100.0f32;
     let take = |seconds: f32| {
         let left: Vec<f32> = (0..(seconds * rate) as usize).map(|i| (i as f32 * 0.05).sin() * 0.5).collect();
-        zeststepper_audio::Recording { right: left.clone(), left, rate, start_quarter: 4.0, has_gaps: false }
+        zestloops_audio::Recording { right: left.clone(), left, rate, start_quarter: 4.0, has_gaps: false }
     };
     let bpm = runner.app.project().bpm as f32;
     let bar = 4.0 * 60.0 / bpm;
@@ -222,13 +222,13 @@ fn recording_over_a_loop_gives_takes() {
 
     runner.app.settings.punches = true;
     let vocals = runner.app.project().tracks[1].id;
-    let long = || zeststepper_audio::Recording { start_quarter: 2.0, ..take(bar * 4.0) };
+    let long = || zestloops_audio::Recording { start_quarter: 2.0, ..take(bar * 4.0) };
     runner.app.audio_takes = vec![(Some(vocals), long())];
     let task = runner.app.finish_audio_takes();
     runner.finish(task);
     let shape: Vec<_> = runner.app.project().clips.iter().map(|c| (c.start, c.length, c.mute)).collect();
     assert_eq!(shape, [(3840, 3840, false)]);
-    let track_of = |c: &zeststepper_model::Clip| if let ClipSource::Audio { track, .. } = c.source { Some(track) } else { None };
+    let track_of = |c: &zestloops_model::Clip| if let ClipSource::Audio { track, .. } = c.source { Some(track) } else { None };
     assert_eq!(track_of(&runner.app.project().clips[0]), Some(vocals));
 
     runner.send(Message::Undo);
@@ -337,7 +337,7 @@ fn a_midi_knob_is_linked_and_saved_with_the_project() {
     assert!(matches!(runner.app.midi_controls(vec![[0xb0, 8, 127]])[..], [Message::Play]));
     assert!(runner.app.midi_controls(vec![[0xb0, 8, 0]]).is_empty());
     runner.send(Message::Song(SongAct::AddMarker));
-    let path = runner.folder.join("links.zeststep");
+    let path = runner.folder.join("links.zestloops");
     runner.send(Message::SaveTo(Some(path.clone())));
     runner.send(Message::New);
     assert!(runner.app.project().controls.is_empty());
@@ -406,7 +406,7 @@ fn a_soundfont_is_added_changed_and_saved() {
     assert_eq!(kind(&runner), ("fm".into(), None));
     runner.send(Message::Undo);
     runner.send(Message::ParamOnce(params::target(ParamOwner::Channel(channel), "sound"), 1.0));
-    let path = runner.folder.join("song.zeststep");
+    let path = runner.folder.join("song.zestloops");
     runner.send(Message::SaveTo(Some(path.clone())));
     std::fs::remove_file(runner.folder.join("Tones.sf2")).unwrap();
     runner.send(Message::OpenPath(path));
@@ -422,7 +422,7 @@ fn knobs_follow_their_automation() {
     runner.send(Message::Automate(volume.clone()));
     let clip = runner.app.project().clips[0];
     let ClipSource::Automation(id) = clip.source else { unreachable!() };
-    let point = |tick, value| zeststepper_model::Point { tick, value, curve: Default::default() };
+    let point = |tick, value| zestloops_model::Point { tick, value, curve: Default::default() };
     runner.send(Message::Song(SongAct::Points(id, vec![point(0, 0.25), point(clip.length, 0.25)])));
     runner.send(Message::Song(SongAct::Done));
     let base = runner.app.shown(&volume).unwrap().value;
@@ -464,7 +464,7 @@ fn a_song_is_exported_in_other_formats_and_levels() {
     assert!((0.8..0.9).contains(&peak(&whole.left)), "{}", peak(&whole.left));
     let part = write("part.wav", What::Loop, Format::Wav(Depth::Float), Level::Loudness(-23));
     assert!(whole.left.len() > part.left.len() * 2 && part.left.len() > 90_000, "{} {}", whole.left.len(), part.left.len());
-    let mut loudness = zeststepper_dsp::analysis::Loudness::new(part.rate);
+    let mut loudness = zestloops_dsp::analysis::Loudness::new(part.rate);
     let right = part.right.as_ref().unwrap_or(&part.left);
     part.left.iter().zip(right).for_each(|(l, r)| loudness.push(*l, *r));
     assert!((loudness.reading().whole + 23.0).abs() < 0.3, "{:?}", loudness.reading());
@@ -492,7 +492,7 @@ fn templates_versions_and_track_presets() {
     runner.send(Message::CloneTrack(other));
     let copy = runner.app.project().tracks.last().unwrap();
     assert!(copy.name.ends_with("copy") && copy.slots.len() == 1 && copy.sends == applied.sends);
-    let song = runner.folder.join("song.zeststep");
+    let song = runner.folder.join("song.zestloops");
     runner.send(Message::SaveTo(Some(song.clone())));
     let count = runner.app.project().tracks.len();
     runner.send(Message::RemoveTrack(other));
@@ -558,17 +558,17 @@ fn history_steps_can_be_chosen() {
 }
 
 fn shoot(app: &App, name: &str) {
-    let Some(folder) = std::env::var_os("ZESTSTEPPER_SCREENS").map(PathBuf::from) else { return };
+    let Some(folder) = std::env::var_os("ZESTLOOPS_SCREENS").map(PathBuf::from) else { return };
     for backend in ["wgpu", "tiny-skia"] {
         let _ = std::fs::remove_file(folder.join(format!("{name}-{backend}.png")));
     }
     let mut ui = iced_test::Simulator::with_size(iced::Settings::default(), app.size, app.view());
-    ui.snapshot(&zeststepper::theme::iced_theme()).unwrap().matches_image(folder.join(name)).unwrap();
+    ui.snapshot(&zestloops::theme::iced_theme()).unwrap().matches_image(folder.join(name)).unwrap();
 }
 
 #[test]
 fn a_sound_is_changed_and_replaced_everywhere() {
-    use zeststepper_dsp::trim::Change;
+    use zestloops_dsp::trim::Change;
     let mut runner = Runner::new("editor");
     let path = runner.folder.join("voice.wav");
     let mut phase = 0.0f32;
@@ -624,7 +624,7 @@ fn a_sound_is_changed_and_replaced_everywhere() {
     let new = project.samples.last().unwrap().id;
     assert_ne!(new, old);
     assert_eq!(project.used_samples(), [new]);
-    let sung = zeststepper_dsp::voice::Tune::find(&runner.app.samples.bank[&new]);
+    let sung = zestloops_dsp::voice::Tune::find(&runner.app.samples.bank[&new]);
     let keys: Vec<f32> = sung.notes.iter().map(|n| n.key.round()).collect();
     assert_eq!(keys, [57.0, 59.0, 61.0, 67.0]);
     runner.send(Message::Undo);
@@ -637,7 +637,7 @@ fn a_sound_is_changed_and_replaced_everywhere() {
 
 #[test]
 fn an_sfz_file_plays_and_is_saved_with_its_sounds() {
-    use zeststepper_dsp::{Context, NoteOn};
+    use zestloops_dsp::{Context, NoteOn};
     let mut runner = Runner::new("sfz");
     std::fs::create_dir_all(runner.folder.join("Samples")).unwrap();
     let low = runner.sample("Samples/Low C.wav", 0.4);
@@ -650,8 +650,8 @@ fn an_sfz_file_plays_and_is_saved_with_its_sounds() {
     assert!(runner.errors().is_empty(), "{:?}", runner.errors());
     let id = runner.app.project().samples[0].id;
     assert!(matches!(&runner.app.project().channels.last().unwrap().device, Device::BuiltIn { kind, .. } if kind == "sfz"));
-    let play = |sample: &std::sync::Arc<zeststepper_dsp::Sample>, key: f32| {
-        let mut player = zeststepper_dsp::create_instrument("sfz", 44_100.0, Some(sample.clone())).unwrap();
+    let play = |sample: &std::sync::Arc<zestloops_dsp::Sample>, key: f32| {
+        let mut player = zestloops_dsp::create_instrument("sfz", 44_100.0, Some(sample.clone())).unwrap();
         player.note_on(NoteOn { id: 1, key, velocity: 1.0, pan: 0.0, ..Default::default() });
         let (mut left, mut right) = (vec![0.0; 44_100], vec![0.0; 44_100]);
         player.render(&mut left[..30_000], &mut right[..30_000], &Context::default());
@@ -668,7 +668,7 @@ fn an_sfz_file_plays_and_is_saved_with_its_sounds() {
     assert!((peak(&high) / peak(&loud) - 0.5).abs() < 0.05);
     let lower = turns(&loud[2000..14_000]) / turns(&high[2000..14_000]);
     assert!((lower - 2f32.powf(-5.0 / 12.0)).abs() < 0.03, "{lower}");
-    let song = runner.folder.join("song.zeststep");
+    let song = runner.folder.join("song.zestloops");
     runner.send(Message::SaveTo(Some(song.clone())));
     std::fs::remove_file(low).unwrap();
     std::fs::remove_file(runner.folder.join("Two notes.sfz")).unwrap();
@@ -677,7 +677,7 @@ fn an_sfz_file_plays_and_is_saved_with_its_sounds() {
     let again = runner.app.samples.bank[&runner.app.project().samples[0].id].clone();
     assert_eq!(play(&again, 55.0), loud);
     let _ = runner.app.update(Message::Resized(iced::window::Id::unique(), iced::Size::new(1500.0, 920.0)));
-    runner.app.dock = zeststepper::message::Dock::Device;
+    runner.app.dock = zestloops::message::Dock::Device;
     runner.app.channel = runner.app.project().channels.last().map(|c| c.id);
     shoot(&runner.app, "48-sfz");
 }
@@ -712,7 +712,7 @@ fn a_mixer_track_is_frozen_and_rendered_to_a_clip() {
     let loud = peak(&frozen.left) * 0.49;
     assert!((loud - peak(&before)).abs() < 0.02, "{loud} and {}", peak(&before));
     runner.send(Message::Track(track));
-    runner.send(Message::Dock(zeststepper::message::Dock::Mixer));
+    runner.send(Message::Dock(zestloops::message::Dock::Mixer));
     shoot(&runner.app, "49-frozen");
     runner.send(Message::Unfreeze(track));
     assert!(runner.app.project().track(track).unwrap().frozen.is_none());
@@ -760,7 +760,7 @@ fn a_song_is_exported_as_dawproject_and_opened_again() {
 #[test]
 fn a_script_changes_the_notes_and_can_be_kept() {
     use iced::widget::text_editor::{Action, Edit};
-    use zeststepper::message::ScriptAct;
+    use zestloops::message::ScriptAct;
     let mut runner = Runner::new("script");
     let channel = runner.app.project().channels[0].id;
     let pattern = runner.app.pattern;
@@ -795,9 +795,9 @@ fn a_script_changes_the_notes_and_can_be_kept() {
 #[test]
 fn patches_are_built_saved_and_carried_to_another_song() {
     use iced::Point;
-    use zeststepper::message::{BrowserAct, DeviceChoice, Naming, PatchAct, Popup, PresetChoice};
-    use zeststepper_engine::PluginOwner;
-    use zeststepper_model::{Device, Patch};
+    use zestloops::message::{BrowserAct, DeviceChoice, Naming, PatchAct, Popup, PresetChoice};
+    use zestloops_engine::PluginOwner;
+    use zestloops_model::{Device, Patch};
     let mut runner = Runner::new("patch");
     runner.send(Message::Instrument(None, DeviceChoice::Patch(true)));
     let channel = runner.app.channel.unwrap();
@@ -810,12 +810,12 @@ fn patches_are_built_saved_and_carried_to_another_song() {
     runner.send(Message::Preset(owner, PresetChoice::Factory(1)));
     assert_eq!((patch(&runner).parts.len(), patch(&runner).wires.len()), (4, 4));
     let lead = patch(&runner).parts[1].id;
-    runner.send(Message::Patch(PatchAct::Pick(zeststepper::patch_view::Pick::Part(lead))));
+    runner.send(Message::Patch(PatchAct::Pick(zestloops::patch_view::Pick::Part(lead))));
     shoot(&runner.app, "52-patch");
     add(&mut runner, "chorus", false);
     let added = patch(&runner).parts[4].clone();
     assert!(patch(&runner).wires.iter().any(|w| w.from == lead && w.to == added.id));
-    runner.send(Message::ParamOnce(zeststepper::params::target(zeststepper_model::ParamOwner::Channel(channel), &format!("{}:@mix", added.id)), 0.4));
+    runner.send(Message::ParamOnce(zestloops::params::target(zestloops_model::ParamOwner::Channel(channel), &format!("{}:@mix", added.id)), 0.4));
     assert_eq!(patch(&runner).part(added.id).unwrap().mix.mix, 0.4);
     runner.send(Message::OpenPopup(Popup::AddPart(true), Point::new(900.0, 560.0)));
     shoot(&runner.app, "53-patch-add");
@@ -829,7 +829,7 @@ fn patches_are_built_saved_and_carried_to_another_song() {
     runner.send(Message::Submit);
     let saved = patch(&runner);
     assert_eq!(runner.app.own_presets("instrument patch"), ["Mine"]);
-    let project = runner.folder.join("song.zeststep");
+    let project = runner.folder.join("song.zestloops");
     runner.send(Message::SaveTo(Some(project.clone())));
     runner.send(Message::New);
     runner.send(Message::OpenPath(project));
@@ -855,8 +855,8 @@ fn a_sound_is_dropped_into_the_song_and_fitted_to_its_tempo() {
     write_all(&path, &sound, &sound, 44_100, Depth::Sixteen).unwrap();
     let place = |tick: f64, row: usize, app: &App| {
         let v = &app.song;
-        let x = zeststepper::song::HEAD + ((tick - v.from) * v.scale as f64) as f32;
-        iced::Point::new(x, zeststepper::notes::RULER + (row as f32 + 0.5 - v.top) * v.lane_height)
+        let x = zestloops::song::HEAD + ((tick - v.from) * v.scale as f64) as f32;
+        iced::Point::new(x, zestloops::notes::RULER + (row as f32 + 0.5 - v.top) * v.lane_height)
     };
     let bar = runner.app.project().meter.ticks_per_bar();
     let at = place(bar as f64 * 2.1, 3, &runner.app);
@@ -905,7 +905,7 @@ fn sounds_become_pads_with_layers() {
     assert!(now.parts[16].mix.soft == 64.0 && now.parts[17].mix.low == 52.0);
     let names = runner.app.pad_names(&runner.app.project().channel(channel).unwrap().device);
     assert_eq!((names[&38].as_str(), names[&42].as_str(), names[&53].as_str()), ("one", "Closed hat", "two"));
-    let path = runner.folder.join("pads.zeststep");
+    let path = runner.folder.join("pads.zestloops");
     runner.send(Message::SaveTo(Some(path.clone())));
     let saved = patch(&runner.app);
     runner.send(Message::OpenPath(path));
@@ -965,7 +965,7 @@ fn a_controller_script_works_the_program() {
 fn plugins_have_presets_of_their_own_and_from_zestbay() {
     let mut runner = Runner::new("plugin-presets");
     let channel = runner.app.project().channels[0].id;
-    let owner = zeststepper_engine::PluginOwner::Channel(channel);
+    let owner = zestloops_engine::PluginOwner::Channel(channel);
     let plugin = |runner: &Runner| match &runner.app.project().channel(channel).unwrap().device {
         Device::Plugin(plugin) => plugin.clone(),
         other => panic!("{other:?}"),
@@ -973,8 +973,8 @@ fn plugins_have_presets_of_their_own_and_from_zestbay() {
     let set = |runner: &mut Runner, value: f32| {
         let state = Some(format!("state {value}").into());
         runner.app.edit("Test", |p| {
-            let new = zeststepper_model::PluginRef { format: "LV2".into(), uri: "urn:test/one".into(), name: "One".into(), ..Default::default() };
-            p.channel_mut(channel).unwrap().device = Device::Plugin(zeststepper_model::PluginRef { params: vec![(4, value)], state, ..new });
+            let new = zestloops_model::PluginRef { format: "LV2".into(), uri: "urn:test/one".into(), name: "One".into(), ..Default::default() };
+            p.channel_mut(channel).unwrap().device = Device::Plugin(zestloops_model::PluginRef { params: vec![(4, value)], state, ..new });
         });
     };
     set(&mut runner, 0.25);
@@ -1007,14 +1007,14 @@ fn a_project_offers_its_zestbay_session() {
     run.app.sessions_known(Some("Default".into()), names());
     assert!(run.app.dialog.is_none());
     run.send(Message::BaySession(Some("Studio".into())));
-    let file = run.folder.join("session.zeststep");
+    let file = run.folder.join("session.zestloops");
     run.send(Message::SaveTo(Some(file.clone())));
     run.send(Message::New);
     assert!(run.app.project().bay_session.is_none());
     run.send(Message::OpenPath(file.clone()));
     assert_eq!(run.app.project().bay_session.as_deref(), Some("Studio"));
     run.app.sessions_known(Some("Default".into()), names());
-    assert!(matches!(&run.app.dialog, Some(zeststepper::dialogs::Dialog::BaySession(name)) if name == "Studio"));
+    assert!(matches!(&run.app.dialog, Some(zestloops::dialogs::Dialog::BaySession(name)) if name == "Studio"));
     run.send(Message::SwitchBay("Studio".into()));
     assert!(run.app.dialog.is_none());
     run.app.sessions_known(Some("Default".into()), names());

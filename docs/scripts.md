@@ -4,7 +4,7 @@ A script changes the notes of one channel in the current pattern. Choose Scripts
 
 Scripts work on the selected notes, or on all notes of the channel when none are selected. Run starts from the same notes each time until something else changes them, so a script can be tried with several settings. Undo takes the result back.
 
-Own scripts are saved as `.rhai` files in `~/.local/share/zeststepper/scripts`.
+Own scripts are saved as `.rhai` files in `~/.local/share/zestloops/scripts`.
 
 ## Example
 

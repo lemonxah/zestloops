@@ -5,10 +5,10 @@ use std::sync::atomic::Ordering::Relaxed;
 use iced::widget::{checkbox, container, row};
 use iced::{Alignment, Element, Length};
 use serde::{Deserialize, Serialize};
-use zeststepper_engine::Start;
-use zeststepper_engine::engine::Message as Command;
-use zeststepper_engine::live::{Open, Take, Taken, snap};
-use zeststepper_model::{
+use zestloops_engine::Start;
+use zestloops_engine::engine::Message as Command;
+use zestloops_engine::live::{Open, Take, Taken, snap};
+use zestloops_model::{
     ChannelId, ClipId, ClipSource, MAX_STEPS, Note, PatternId, TICKS_PER_QUARTER, TICKS_PER_STEP, Tick,
 };
 
@@ -220,7 +220,7 @@ impl App {
             return Some(tick);
         }
         let source = ClipSource::Pattern(self.pattern);
-        let inside = |c: &&zeststepper_model::Clip| c.source == source && (c.start as f64) <= tick && tick < c.end() as f64;
+        let inside = |c: &&zestloops_model::Clip| c.source == source && (c.start as f64) <= tick && tick < c.end() as f64;
         if let Some(clip) = self.project().clips.iter().find(inside) {
             let length = self.current_pattern().length().max(1) as f64;
             return Some((tick - clip.start as f64 + clip.offset as f64) % length);

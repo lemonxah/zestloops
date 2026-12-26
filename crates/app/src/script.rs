@@ -5,8 +5,8 @@ use std::time::{Duration, Instant};
 
 use rhai::module_resolvers::DummyModuleResolver;
 use rhai::{Array, Dynamic, Engine, Scope};
-use zeststepper_model::note_tools::Scale;
-use zeststepper_model::{Meter, Note, TICKS_PER_QUARTER, Tick};
+use zestloops_model::note_tools::Scale;
+use zestloops_model::{Meter, Note, TICKS_PER_QUARTER, Tick};
 
 const LONGEST: Duration = Duration::from_secs(3);
 const MOST_NOTES: usize = 20_000;

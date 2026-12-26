@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 use zest_host_ipc::{
     AudioLink, BRIGHTNESS, Command, Event, MAX_CHANNELS, MAX_EVENTS, MidiMessage, PANNING, ParamChange, ParamInfo, PluginKey, PluginProcess, TUNING, TimeInfo,
 };
-use zeststepper_dsp::NoteOn;
-use zeststepper_model::{Channel, ChannelId, Device, PluginRef, Project, SlotId};
+use zestloops_dsp::NoteOn;
+use zestloops_model::{Channel, ChannelId, Device, PluginRef, Project, SlotId};
 
 use crate::graph::OutNode;
 use crate::shared::AtomicF32;
@@ -503,7 +503,7 @@ impl Plugins {
             sample_rate: self.rate as f64,
             state: plugin.state.as_ref().map(|s| s.to_string()),
             params: plugin.params.clone(),
-            state_dir: std::env::temp_dir().join(format!("zeststepper-{}", std::process::id())),
+            state_dir: std::env::temp_dir().join(format!("zestloops-{}", std::process::id())),
         };
         let notify = self.notify.clone();
         let process = match &self.program {

@@ -5,17 +5,17 @@ use iced::advanced::renderer::Headless;
 use iced::{Point, Size, mouse};
 use iced_runtime::user_interface::{Cache, UserInterface};
 use iced_test::Simulator;
-use zeststepper::app::{App, Options};
-use zeststepper::browser::Tab;
-use zeststepper::drag::{DragAct, Load};
-use zeststepper::message::{BrowserAct, DeviceChoice, Dock, LaunchAct, Message, MotionAct, Naming, NotesAct, Popup, PresetChoice, SongAct};
-use zeststepper::pads::PadAct;
-use zeststepper::params;
-use zeststepper::record::Begins;
-use zeststepper_engine::PluginOwner;
-use zeststepper_engine::live::Taken;
-use zeststepper_model::note_tools::{NoteTool, Scale};
-use zeststepper_model::{ClipSource, Device, Meter, Note, NoteValue, Order, ParamOwner, Sound, Source};
+use zestloops::app::{App, Options};
+use zestloops::browser::Tab;
+use zestloops::drag::{DragAct, Load};
+use zestloops::message::{BrowserAct, DeviceChoice, Dock, LaunchAct, Message, MotionAct, Naming, NotesAct, Popup, PresetChoice, SongAct};
+use zestloops::pads::PadAct;
+use zestloops::params;
+use zestloops::record::Begins;
+use zestloops_engine::PluginOwner;
+use zestloops_engine::live::Taken;
+use zestloops_model::note_tools::{NoteTool, Scale};
+use zestloops_model::{ClipSource, Device, Meter, Note, NoteValue, Order, ParamOwner, Sound, Source};
 
 fn app() -> App {
     let mut app = App::boot(Options { silent: true, isolated: true, open: None }).0;
@@ -24,13 +24,13 @@ fn app() -> App {
 }
 
 fn shoot(app: &App, name: &str) {
-    let Some(folder) = std::env::var_os("ZESTSTEPPER_SCREENS").map(PathBuf::from) else { return };
+    let Some(folder) = std::env::var_os("ZESTLOOPS_SCREENS").map(PathBuf::from) else { return };
     let mut ui = Simulator::with_size(iced::Settings::default(), app.size, app.view());
     let path = folder.join(name);
     let backend = std::env::var("ICED_TEST_BACKEND").unwrap_or_else(|_| "wgpu".into());
     let _ = std::fs::remove_file(folder.join(format!("{name}-{backend}.png")));
     let _ = std::fs::remove_file(folder.join(format!("{name}-tiny-skia.png")));
-    ui.snapshot(&zeststepper::theme::iced_theme()).unwrap().matches_image(path).unwrap();
+    ui.snapshot(&zestloops::theme::iced_theme()).unwrap().matches_image(path).unwrap();
 }
 
 fn tick(app: &mut App, times: usize) {
@@ -67,7 +67,7 @@ fn demo(app: &mut App) {
     for kind in ["eq", "compressor", "reverb"] {
         let _ = app.update(Message::Effect(track, DeviceChoice::BuiltIn(kind)));
     }
-    let volume = zeststepper::params::track(track, "volume");
+    let volume = zestloops::params::track(track, "volume");
     let _ = app.update(Message::Automate(volume));
 }
 
@@ -122,10 +122,10 @@ fn a_narrow_window_keeps_everything_in_reach() {
 #[test]
 fn a_sample_and_an_equaliser_are_shown() {
     let mut app = app();
-    let path = std::env::temp_dir().join(format!("zeststepper-screen-{}.wav", std::process::id()));
+    let path = std::env::temp_dir().join(format!("zestloops-screen-{}.wav", std::process::id()));
     let wave: Vec<f32> = (0..30_000).map(|i| (i as f32 * 0.06).sin() * (1.0 - i as f32 / 30_000.0)).collect();
-    zeststepper_audio::wav::write_all(&path, &wave, &wave, 44_100, zeststepper_audio::wav::Depth::Sixteen).unwrap();
-    let task = app.update(Message::Browser(zeststepper::message::BrowserAct::AddSample(path.clone())));
+    zestloops_audio::wav::write_all(&path, &wave, &wave, 44_100, zestloops_audio::wav::Depth::Sixteen).unwrap();
+    let task = app.update(Message::Browser(zestloops::message::BrowserAct::AddSample(path.clone())));
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let mut messages = Vec::new();
     if let Some(mut stream) = iced_runtime::task::into_stream(task) {
@@ -169,7 +169,7 @@ fn playing_moves_the_position_and_makes_sound() {
     tick(&mut app, 25);
     assert!(app.is_playing() && app.tick() > 100.0, "at {}", app.tick());
     let master = app.project().master().id;
-    assert!(app.level(zeststepper::app::MeterKey::Track(master)).0 > 0.001);
+    assert!(app.level(zestloops::app::MeterKey::Track(master)).0 > 0.001);
     shoot(&app, "13-playing");
     let _ = app.update(Message::Play);
     tick(&mut app, 5);
@@ -186,7 +186,7 @@ fn undo_takes_back_one_action_at_a_time() {
         let _ = app.update(Message::Step(kick, step, true));
     }
     let _ = app.update(Message::StepsDone);
-    let volume = zeststepper::params::channel_mix(kick, "volume");
+    let volume = zestloops::params::channel_mix(kick, "volume");
     for value in [0.5, 0.4, 0.3] {
         let _ = app.update(Message::Param(volume.clone(), value));
     }
@@ -298,15 +298,15 @@ fn presets_are_chosen_saved_and_deleted() {
 #[test]
 fn a_loop_is_sliced_into_notes() {
     let mut app = app();
-    let path = std::env::temp_dir().join(format!("zeststepper-loop-{}.wav", std::process::id()));
+    let path = std::env::temp_dir().join(format!("zestloops-loop-{}.wav", std::process::id()));
     let hit = |i: usize| (i as f32 * (0.05 + (i / 11_025) as f32 * 0.05)).sin() * (-((i % 11_025) as f32) / 1800.0).exp();
     let wave: Vec<f32> = (0..88_200).map(hit).collect();
-    zeststepper_audio::wav::write_all(&path, &wave, &wave, 44_100, zeststepper_audio::wav::Depth::Sixteen).unwrap();
-    let loaded = zeststepper::samples::load(app.project().samples.first().map_or(zeststepper_model::SampleId(0), |s| s.id), path.clone(), None);
-    let _ = app.update(Message::Browser(zeststepper::message::BrowserAct::AddSample(path.clone())));
+    zestloops_audio::wav::write_all(&path, &wave, &wave, 44_100, zestloops_audio::wav::Depth::Sixteen).unwrap();
+    let loaded = zestloops::samples::load(app.project().samples.first().map_or(zestloops_model::SampleId(0), |s| s.id), path.clone(), None);
+    let _ = app.update(Message::Browser(zestloops::message::BrowserAct::AddSample(path.clone())));
     std::fs::remove_file(path).unwrap();
     let id = app.project().samples[0].id;
-    let loaded = zeststepper::samples::Loaded { id, ..loaded.unwrap() };
+    let loaded = zestloops::samples::Loaded { id, ..loaded.unwrap() };
     let _ = app.update(Message::SampleLoaded(Ok(loaded)));
     let channel = app.channel.unwrap();
     let _ = app.update(Message::Instrument(Some(channel), DeviceChoice::BuiltIn("slicer")));
@@ -347,9 +347,9 @@ fn new_instruments_and_slides_are_shown() {
     let _ = app.update(Message::RemoveChannel(channel));
     assert!(app.project().channel(hat).unwrap().also.is_empty());
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../dsp/tests/tone.sf2");
-    let _ = app.update(Message::Browser(zeststepper::message::BrowserAct::AddSample(path.into())));
+    let _ = app.update(Message::Browser(zestloops::message::BrowserAct::AddSample(path.into())));
     let id = app.project().samples[0].id;
-    let _ = app.update(Message::SampleLoaded(zeststepper::samples::load(id, path.into(), None)));
+    let _ = app.update(Message::SampleLoaded(zestloops::samples::load(id, path.into(), None)));
     let _ = app.update(Message::Dock(Dock::Device));
     shoot(&app, "29-soundfont");
     let track = app.project().tracks[1].id;
@@ -364,7 +364,7 @@ fn channels_play_arpeggios_and_echoes() {
     let synth = app.project().channels[4].id;
     let _ = app.update(Message::OpenChannel(synth));
     for (name, value) in [("arp", 3.0), ("arp_step", 2.0), ("arp_octaves", 2.0), ("echo", 4.0), ("echo_keys", 12.0), ("swing", 0.5)] {
-        let _ = app.update(Message::Param(zeststepper::params::channel_mix(synth, name), value));
+        let _ = app.update(Message::Param(zestloops::params::channel_mix(synth, name), value));
     }
     let _ = app.update(Message::ParamDone);
     let _ = app.update(Message::PlayingPage(true));
@@ -396,22 +396,22 @@ fn controls_are_modulated_and_automated_in_a_pattern() {
     let mut app = app();
     demo(&mut app);
     let synth = app.project().channels[4].id;
-    let cutoff = zeststepper::params::target(ParamOwner::Channel(synth), "cutoff");
-    let volume = zeststepper::params::track(app.project().tracks[1].id, "volume");
+    let cutoff = zestloops::params::target(ParamOwner::Channel(synth), "cutoff");
+    let volume = zestloops::params::track(app.project().tracks[1].id, "volume");
     let _ = app.update(Message::Motion(MotionAct::Add(cutoff.clone())));
     let _ = app.update(Message::Motion(MotionAct::Add(volume)));
     let ids: Vec<_> = app.project().modulators.iter().map(|m| m.id).collect();
     let follow = Source::Follow { track: app.project().tracks[2].id, attack: 0.01, release: 0.2 };
     let _ = app.update(Message::Motion(MotionAct::Source(ids[1], follow)));
     for (id, name, value) in [(ids[0], "quarters", 2.0), (ids[0], "depth", -60.0), (ids[1], "release", 400.0)] {
-        let _ = app.update(Message::Param(zeststepper::params::target(ParamOwner::Modulator(id), name), value));
+        let _ = app.update(Message::Param(zestloops::params::target(ParamOwner::Modulator(id), name), value));
     }
     let _ = app.update(Message::ParamDone);
-    let _ = app.update(Message::Motion(MotionAct::Add(zeststepper::params::track(app.project().tracks[2].id, "pan"))));
+    let _ = app.update(Message::Motion(MotionAct::Add(zestloops::params::track(app.project().tracks[2].id, "pan"))));
     let third = app.project().modulators[2].id;
     let note = Source::Note { channel: synth, value: NoteValue::X, glide: 0.0 };
     let _ = app.update(Message::Motion(MotionAct::Source(third, note)));
-    let _ = app.update(Message::Param(zeststepper::params::target(ParamOwner::Modulator(third), "glide"), 80.0));
+    let _ = app.update(Message::Param(zestloops::params::target(ParamOwner::Modulator(third), "glide"), 80.0));
     let _ = app.update(Message::ParamDone);
     assert!(matches!(app.project().modulators[2].source, Source::Note { glide, .. } if (glide - 0.08).abs() < 1e-6));
     assert_eq!(app.project().modulators[0].depth, -0.6);
@@ -514,24 +514,24 @@ fn clips_are_launched_and_the_performance_is_kept() {
         [p.clips[0].id, p.clips[1].id, p.add_clip(two, 0, 960, pattern)]
     });
     let before = app.project().clips.clone();
-    let _ = app.update(Message::Song(SongAct::Tool(zeststepper::message::Tool::Launch)));
+    let _ = app.update(Message::Song(SongAct::Tool(zestloops::message::Tool::Launch)));
     let _ = app.update(Message::Launch(LaunchAct::Keep));
-    let _ = app.update(Message::Launch(LaunchAct::Snap(zeststepper::message::Snap::Beat)));
+    let _ = app.update(Message::Launch(LaunchAct::Snap(zestloops::message::Snap::Beat)));
     let _ = app.update(Message::Launch(LaunchAct::Clip(ids[2])));
     assert!(app.is_playing() && app.launches.on);
     tick(&mut app, 20);
-    let master = zeststepper::app::MeterKey::Track(app.project().master().id);
+    let master = zestloops::app::MeterKey::Track(app.project().master().id);
     assert!(app.level(master).0 > 0.001);
     let _ = app.update(Message::Launch(LaunchAct::Clip(ids[0])));
     assert_eq!(app.launch_looks().len(), 2);
-    assert!(app.launch_looks().contains(&(ids[0], zeststepper::launch::LaunchLook::Waiting)));
+    assert!(app.launch_looks().contains(&(ids[0], zestloops::launch::LaunchLook::Waiting)));
     tick(&mut app, 45);
     let _ = app.update(Message::Launch(LaunchAct::Clip(ids[1])));
     let _ = app.update(Message::Launch(LaunchAct::StopLane(two)));
     shoot(&app, "45-launch");
     tick(&mut app, 60);
     let looks = app.launch_looks();
-    assert!(matches!(looks[..], [(id, zeststepper::launch::LaunchLook::Playing(_))] if id == ids[1]), "{looks:?}");
+    assert!(matches!(looks[..], [(id, zestloops::launch::LaunchLook::Playing(_))] if id == ids[1]), "{looks:?}");
     let _ = app.update(Message::Play);
     assert!(!app.launches.on && !app.is_playing());
     assert_eq!(app.project().clips, before);
@@ -556,11 +556,11 @@ fn pages_open_in_their_own_windows() {
     let _ = app.update(Message::InWindow(main, Box::new(Message::Detach(Dock::Mixer))));
     let page = app.windows.pages[0];
     assert!(page.page == Dock::Mixer && app.dock == Dock::Rack && app.shows(Dock::Mixer));
-    assert_eq!(app.window_title(page.id), "Mixer - Untitled - ZestStepper");
+    assert_eq!(app.window_title(page.id), "Mixer - Untitled - ZestLoops");
     let _ = app.update(Message::Resized(page.id, Size::new(900.0, 420.0)));
     assert_eq!((app.size.width, app.settings.pages[0].width), (1500.0, 900.0));
     let mut later = self::app();
-    later.settings.pages = vec![zeststepper::windows::PageSize { page: Dock::Rack, width: 700.0, height: 400.0 }];
+    later.settings.pages = vec![zestloops::windows::PageSize { page: Dock::Rack, width: 700.0, height: 400.0 }];
     let _ = later.open_windows();
     assert!(later.dock != Dock::Rack && later.shows(Dock::Rack), "a page is not shown twice after a restart");
     let _ = app.update(Message::Dock(Dock::Mixer));
@@ -568,14 +568,14 @@ fn pages_open_in_their_own_windows() {
     let _ = app.update(Message::InWindow(page.id, Box::new(Message::OpenPopup(Popup::Pattern, Point::new(880.0, 400.0)))));
     assert_eq!(app.current_size().width, 900.0);
     shoot(&app, "54-mixer-detached");
-    let Some(folder) = std::env::var_os("ZESTSTEPPER_SCREENS").map(PathBuf::from) else {
+    let Some(folder) = std::env::var_os("ZESTLOOPS_SCREENS").map(PathBuf::from) else {
         let _ = app.window_view(page.id);
         return close(app, page.id);
     };
     let path = folder.join("55-mixer-window");
     let _ = std::fs::remove_file(folder.join("55-mixer-window-tiny-skia.png"));
     let mut ui = Simulator::with_size(iced::Settings::default(), app.windows.pages[0].size, app.window_view(page.id));
-    ui.snapshot(&zeststepper::theme::iced_theme()).unwrap().matches_image(path).unwrap();
+    ui.snapshot(&zestloops::theme::iced_theme()).unwrap().matches_image(path).unwrap();
     drop(ui);
     close(app, page.id);
 }
@@ -817,7 +817,7 @@ fn new_menus_and_the_formula_are_shown() {
     demo(&mut app);
     let _ = app.update(Message::Dock(Dock::Notes));
     app.show_notes();
-    let _ = app.update(Message::Notes(NotesAct::Tool(zeststepper::message::Tool::Select)));
+    let _ = app.update(Message::Notes(NotesAct::Tool(zestloops::message::Tool::Select)));
     let pick = |app: &mut App| {
         let first: Vec<_> = app.current_notes().iter().take(3).map(|n| (n.0.start, n.0.key)).collect();
         app.notes.selected = first.into_iter().collect();
@@ -842,7 +842,7 @@ fn new_menus_and_the_formula_are_shown() {
     let _ = app.update(Message::OpenChannel(synth));
     let _ = app.update(Message::PlayingPage(true));
     shoot(&app, "85-player");
-    let _ = app.update(Message::Settings(zeststepper::message::SettingsAct::ControllerScript("Step grid".into())));
+    let _ = app.update(Message::Settings(zestloops::message::SettingsAct::ControllerScript("Step grid".into())));
     let _ = app.update(Message::ShowMidi);
     shoot(&app, "86-controller");
     let _ = app.update(Message::CloseDialog);
@@ -851,7 +851,7 @@ fn new_menus_and_the_formula_are_shown() {
     shoot(&app, "87-insert");
     let slot = app.slot.unwrap();
     app.set_round_trip(slot, Some(612));
-    assert_eq!(app.shown(&zeststepper_model::ParamTarget { owner: zeststepper_model::ParamOwner::Slot(slot), param: "delay".into() }).unwrap().value, 612.0);
+    assert_eq!(app.shown(&zestloops_model::ParamTarget { owner: zestloops_model::ParamOwner::Slot(slot), param: "delay".into() }).unwrap().value, 612.0);
     app.set_round_trip(slot, None);
     let _ = app.update(Message::ShowExport);
     shoot(&app, "88-export-with-insert");
@@ -862,7 +862,7 @@ fn new_menus_and_the_formula_are_shown() {
     let _ = app.update(Message::OpenPopup(Popup::ZestBay, Point::new(1200.0, 880.0)));
     shoot(&app, "89-zestbay");
     let _ = app.update(Message::ClosePopup);
-    app.dialog = Some(zeststepper::dialogs::Dialog::BaySession("Studio".into()));
+    app.dialog = Some(zestloops::dialogs::Dialog::BaySession("Studio".into()));
     shoot(&app, "90-session");
 }
 
@@ -876,7 +876,7 @@ fn patterns_are_named_and_the_rack_tells_song_from_channel() {
     let _ = app.update(Message::Channel(synth));
     shoot(&app, "91-rack-written");
     let _ = app.update(Message::Channel(kick));
-    let _ = app.update(Message::RackGraph(Some(zeststepper_model::note_tools::Property::Velocity)));
+    let _ = app.update(Message::RackGraph(Some(zestloops_model::note_tools::Property::Velocity)));
     shoot(&app, "92-rack-steps");
     let _ = app.update(Message::OpenPopup(Popup::Pattern, Point::new(700.0, 90.0)));
     shoot(&app, "93-pattern-menu");

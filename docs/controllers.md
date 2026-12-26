@@ -1,6 +1,6 @@
 # Controller scripts
 
-A controller script connects a MIDI controller to ZestStepper in both directions. It reads the messages of the controller, changes the project, and sends messages back for lights, motor faders and displays. For knobs that only turn a parameter, "Link to a MIDI control" in the menu of a parameter is enough.
+A controller script connects a MIDI controller to ZestLoops in both directions. It reads the messages of the controller, changes the project, and sends messages back for lights, motor faders and displays. For knobs that only turn a parameter, "Link to a MIDI control" in the menu of a parameter is enough.
 
 The language is [Rhai](https://rhai.rs/book/).
 
@@ -11,7 +11,7 @@ The language is [Rhai](https://rhai.rs/book/).
 
 The script starts again each time the controller is connected.
 
-Own scripts are `.rhai` files in `~/.local/share/zeststepper/controllers`. The button beside the list reads the script again after a change. The dialog shows the last text written with `print`, or the mistake that stopped the script.
+Own scripts are `.rhai` files in `~/.local/share/zestloops/controllers`. The button beside the list reads the script again after a change. The dialog shows the last text written with `print`, or the mistake that stopped the script.
 
 ## Supplied scripts
 
@@ -26,11 +26,11 @@ Both follow the MIDI manuals of the makers. They were tested with a program that
 
 | Function | Called |
 | --- | --- |
-| `start()` | Once, when the script is chosen or ZestStepper starts |
+| `start()` | Once, when the script is chosen or ZestLoops starts |
 | `midi(status, a, b)` | For each message of up to three bytes |
 | `sysex(bytes)` | For each longer message, with a list of its bytes |
 | `refresh()` | Many times per second, for lights and displays |
-| `stop()` | Before another script is chosen or ZestStepper closes |
+| `stop()` | Before another script is chosen or ZestLoops closes |
 
 Values are kept from one call to the next in `this`, for example `this.bank = 0`. Constants are read inside functions as `global::NAME`.
 
@@ -56,7 +56,7 @@ Numbers start at 0. Mixer track 0 is the master.
 | Function | Effect |
 | --- | --- |
 | `send(status, a, b)`, `send([...])` | Sends a message to the controller. The list can have up to 60 bytes |
-| `run(command)` | Runs a command. `zeststepper do list` lists them |
+| `run(command)` | Runs a command. `zestloops do list` lists them |
 | `set(what, value)`, `set_track(n, what, value)`, `set_channel(n, what, value)` | The counterparts of `get`, with values from 0.0 to 1.0, `true` or `false` |
 | `set_step(channel, step, on)` | Sets or clears a step in the chosen pattern |
 | `select_track(n)`, `select_channel(n)`, `select_pattern(n)` | Chooses one |

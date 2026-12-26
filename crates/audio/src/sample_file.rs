@@ -114,7 +114,7 @@ mod tests {
 
     #[test]
     fn a_written_file_reads_back_at_every_depth() {
-        let dir = std::env::temp_dir().join(format!("zeststepper-audio-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("zestloops-audio-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let left: Vec<f32> = (0..5000).map(|i| (i as f32 * 0.05).sin() * 0.5).collect();
         let right: Vec<f32> = left.iter().map(|x| -x).collect();
