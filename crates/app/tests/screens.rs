@@ -592,7 +592,7 @@ fn close(mut app: App, page: iced::window::Id) {
 fn drag(app: &mut App, from: &str, to: Point) {
     let start = middle_of(app, from);
     let backend = std::env::var("ICED_TEST_BACKEND").ok();
-    let renderer = iced::Renderer::new(iced::Font::DEFAULT, iced::Pixels(16.0), backend.as_deref());
+    let renderer = iced::Renderer::new(iced::Font::with_name("Fira Sans"), iced::Pixels(16.0), backend.as_deref());
     let mut renderer = futures::executor::block_on(renderer).unwrap();
     let mut cache = Cache::default();
     let moved = |position| iced::Event::Mouse(mouse::Event::CursorMoved { position });

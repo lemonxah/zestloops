@@ -17,7 +17,7 @@ zestloops-audio = { path = "crates/audio" }
 zestloops-link = { path = "crates/link" }
 zest-host = { git = "https://github.com/lemonxah/zest-host", rev = "5e6e93d0d0ac72a0911ad438525486b4d9b1355f" }
 zest-host-ipc = { git = "https://github.com/lemonxah/zest-host", rev = "5e6e93d0d0ac72a0911ad438525486b4d9b1355f" }
-zestbay-ctl = { path = "../zestbay/crates/zestbay-ctl" }
+zestbay-ctl = { git = "https://github.com/lemonxah/zestbay", rev = "88c47294d39d7853b1d1cb3bfd0ee0a362442a82" }
 base64 = "0.22"
 hound = "3.5"
 jack = "0.14"
