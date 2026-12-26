@@ -5424,6 +5424,7 @@ dependencies = [
 [[package]]
 name = "zestbay-ctl"
 version = "1.7.0"
+source = "git+https://github.com/lemonxah/zestbay?rev=88c47294d39d7853b1d1cb3bfd0ee0a362442a82#88c47294d39d7853b1d1cb3bfd0ee0a362442a82"
 dependencies = [
  "clap",
  "clap_complete",

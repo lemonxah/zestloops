@@ -254,6 +254,7 @@ impl JackClient {
 
 impl JackDevice {
     pub fn connect(name: &str) -> Result<JackClient, String> {
+        crate::library::load();
         jack::set_logger(jack::LoggerType::None);
         let (client, _) = Client::new(name, ClientOptions::NO_START_SERVER).map_err(|e| e.to_string())?;
         Ok(JackClient { client })

@@ -4,6 +4,7 @@ pub mod encode;
 pub mod flac;
 pub mod helpers;
 pub mod jack_device;
+mod library;
 mod md5;
 pub mod routes;
 pub mod sample_file;

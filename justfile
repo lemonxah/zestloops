@@ -20,6 +20,29 @@ test-installed:
 lint:
     cargo clippy --workspace --all-targets -- -D warnings
 
+[doc('What a release must pass')]
+preflight: test lint
+
+[doc('Run on dev: test, set the version, push and open the pull request into main. Merging it makes GitHub tag, release and build the packages: just release 0.2.0 "message"')]
+release version message="":
+    pkg/release.sh {{quote(version)}} {{quote(message)}}
+
+[doc('Update the AUR package zestloops, or zestloops-git from the dev branch: just aur zestloops-git. Options: --build, --no-push')]
+aur package="zestloops" *options:
+    pkg/release-aur.sh {{package}} {{options}}
+
+[doc('Build a .deb in a container (podman or docker) into target/deb')]
+deb image="debian:12":
+    pkg/deb/build-deb.sh --container {{image}}
+
+[doc('Build an .rpm in a container into target/rpm')]
+rpm image="fedora:latest":
+    pkg/rpm/build-rpm.sh --container {{image}}
+
+[doc('Build an AppImage in a container into target/appimage')]
+appimage:
+    pkg/appimage/build-appimage.sh
+
 [doc('Build and install into /usr')]
 install: build
     sudo {{just_executable()}} --justfile {{quote(justfile())}} copy
@@ -29,12 +52,7 @@ install: build
 
 [doc('Copy the built files, for packages: just root=/tmp/package copy')]
 copy:
-    install -Dm755 target/release/zestloops {{quote(root)}}/usr/bin/zestloops
-    install -Dm755 target/release/zestloops-plugin-host {{quote(root)}}/usr/lib/zestloops/zestloops-plugin-host
-    install -Dm644 dist/zestloops.desktop {{quote(root)}}/usr/share/applications/zestloops.desktop
-    install -Dm644 dist/zestloops.xml {{quote(root)}}/usr/share/mime/packages/zestloops.xml
-    install -Dm644 images/zestloops.svg {{quote(root)}}/usr/share/icons/hicolor/scalable/apps/zestloops.svg
-    install -Dm644 images/zestloops.svg {{quote(root)}}/usr/share/icons/hicolor/scalable/mimetypes/application-x-zestloops.svg
+    pkg/stage.sh {{quote(root)}}/usr target/release
     install -Dm644 LICENSE {{quote(root)}}/usr/share/licenses/zestloops/LICENSE
     install -Dm644 crates/plugin-host/LICENSE {{quote(root)}}/usr/share/licenses/zestloops/LICENSE-plugin-host
 

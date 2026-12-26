@@ -1,0 +1,24 @@
+#!/bin/sh
+HERE="$(dirname "$(readlink -f "$0")")"
+export APPDIR="${APPDIR:-$HERE}"
+export LV2_PATH="${LV2_PATH:-$HOME/.lv2:/usr/local/lib/lv2:/usr/local/lib64/lv2:/usr/lib/lv2:/usr/lib64/lv2:/usr/lib/x86_64-linux-gnu/lv2}"
+
+host_has_pipewire_jack() {
+    for folder in /usr/lib/x86_64-linux-gnu /usr/lib64 /usr/lib; do
+        [ -e "$folder/pipewire-0.3/jack/libjack.so.0" ] && return 0
+        case "$(readlink -f "$folder/libjack.so.0")" in
+            *.so.0.3.*) return 0 ;;
+        esac
+    done
+    return 1
+}
+
+if [ -z "$ZESTLOOPS_JACK_LIBRARY" ] && ! host_has_pipewire_jack; then
+    OWN="$APPDIR/usr/lib/pipewire"
+    export ZESTLOOPS_JACK_LIBRARY="$OWN/libjack.so.0"
+    export PIPEWIRE_MODULE_DIR="$OWN/modules"
+    export SPA_PLUGIN_DIR="$OWN/spa"
+    export PIPEWIRE_CONFIG_DIR="$OWN/config"
+fi
+
+exec "$APPDIR/usr/bin/zestloops" "$@"

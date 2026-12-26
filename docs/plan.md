@@ -79,7 +79,7 @@ ZestBay hosts CLAP, VST3, VST2, LV2 and LADSPA, with scanning, crash protection 
 
 ### Extraction
 
-The repository has the crates `zest-host`, `zest-host-ipc` and `zestbay-ui-toolkit`. ZestBay and ZestLoops each name the git revision they use in their `Cargo.toml`. `zestbay-ctl` is still used by path from a ZestBay checkout beside this one.
+The repository has the crates `zest-host`, `zest-host-ipc` and `zestbay-ui-toolkit`. ZestBay and ZestLoops each name the git revision they use in their `Cargo.toml`. ZestLoops names a revision of the ZestBay repository for `zestbay-ctl` in the same way.
 
 | In `zest-host` | In ZestBay |
 | --- | --- |
@@ -165,7 +165,7 @@ Acoustic instruments are left to ZestKeys, SoundFonts, SFZ files and other plugi
 
 | Order | Work |
 | --- | --- |
-| 1 | Make the `zest-host` repository public, release the ZestBay version that uses it, and depend on a revision of `zestbay-ctl` instead of a path |
+| 1 | Release the ZestBay version that uses `zest-host` |
 | 2 | Judge time-stretch, pitch correction and the drum split by listening. They have only been measured |
 | 3 | Try the supplied controller scripts with the controllers they are for. They follow the makers' manuals and were tested with a stand-in |
 | 4 | In ZestKeys: provide the preset names through CLAP preset discovery |

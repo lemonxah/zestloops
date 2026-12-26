@@ -425,7 +425,7 @@ impl Controller {
             for (slot, slot_shape) in track.slots.iter().zip(&shape.slots) {
                 let kept = old.slots.get(&slot.id).copied().map(|(t, s)| (t as usize, s as usize));
                 let kept = kept.filter(|(t, s)| old.shape.tracks[*t].slots[*s].device == slot_shape.device);
-                let key = slot.sidechain.map(&index_of).filter(|from| *from < i).map(|from| KeyInput {
+                let key = slot.sidechain.map(index_of).filter(|from| *from < i).map(|from| KeyInput {
                     track: from,
                     delay: StereoDelay::new((arrivals[i] + before).saturating_sub(outputs[from])),
                 });
