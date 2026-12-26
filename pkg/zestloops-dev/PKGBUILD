@@ -1,4 +1,4 @@
-pkgname=zestloops-git
+pkgname=zestloops-dev
 pkgver=r0.0000000
 pkgrel=1
 pkgdesc="Pattern-based music production program with a mixer, instruments, effects and CLAP/VST3/VST2/LV2/LADSPA plugins (dev branch)"

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 REPO="lemonxah/zestloops"
-USAGE="usage: pkg/release-aur.sh zestloops|zestloops-git [--build] [--no-push]"
+USAGE="usage: pkg/release-aur.sh zestloops|zestloops-dev [--build] [--no-push]"
 
 die() {
     echo "error: $*" >&2

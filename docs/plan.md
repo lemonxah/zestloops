@@ -2,7 +2,7 @@
 
 ZestLoops is a pattern-based music production program for Linux, written in Rust with an iced interface. Songs are built from step patterns, notes, audio clips and automation, arranged on a timeline and mixed in a mixer with plugin effects.
 
-Status: version 0.1.0 works from an empty project to an exported song. It has not been released. The tables under Features show what is done.
+Status: version 0.1.0 works from an empty project to an exported song. The tables under Features show what is done.
 
 ## Views
 

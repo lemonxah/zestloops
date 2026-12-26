@@ -47,7 +47,7 @@ Neither program is required.
 | Release | `main` | [Latest release](https://github.com/lemonxah/zestloops/releases/latest), and `zestloops` in the AUR |
 | Dev build | Each push to `dev` | [Dev builds](https://github.com/lemonxah/zestloops/releases?q=tag%3Adev-build). The last 10 are kept |
 | Nightly | `dev`, at night if it changed | [Nightly builds](https://github.com/lemonxah/zestloops/releases?q=tag%3Anightly). The last 14 are kept |
-| Source build of `dev` | `dev` | `zestloops-git` in the AUR |
+| Source build of `dev` | `dev` | `zestloops-dev` in the AUR |
 
 Releases, dev builds and nightlies have an AppImage, a `.deb` for Debian 12 and Ubuntu 24.04, a `.deb` for Debian 13, an `.rpm` for Fedora and an archive with the programs only. All are for x86_64.
 
@@ -284,7 +284,7 @@ Changes go to `dev`. `main` is locked: it takes pull requests with passing check
 
 1. `just release 0.2.0` on `dev` runs the tests, sets the version, pushes and opens the pull request into `main`.
 2. Merging it makes GitHub tag the version, publish the release and build the packages.
-3. `just aur` then updates `zestloops` in the AUR. `just aur zestloops-git` updates the other AUR package, which is only needed when its `PKGBUILD` has changed.
+3. `just aur` then updates `zestloops` in the AUR. `just aur zestloops-dev` updates the other AUR package, which is only needed when its `PKGBUILD` has changed.
 
 `just deb`, `just rpm` and `just appimage` build the packages in containers, into `target`.
 
