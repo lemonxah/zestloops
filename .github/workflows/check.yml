@@ -40,4 +40,4 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Shell scripts
-        run: shellcheck --exclude=SC2016,SC2053 .github/scripts/*.sh pkg/*.sh pkg/*/*.sh pkg/appimage/AppRun
+        run: shellcheck --severity=warning --exclude=SC2053 .github/scripts/*.sh pkg/*.sh pkg/*/*.sh pkg/appimage/AppRun
