@@ -20,6 +20,10 @@ test-installed:
 lint:
     cargo clippy --workspace --all-targets -- -D warnings
 
+[doc('Draw the pictures of the README again from a built-in demo song. Needs ImageMagick')]
+screenshots:
+    pkg/screenshots.sh
+
 [doc('What a release must pass')]
 preflight: test lint
 

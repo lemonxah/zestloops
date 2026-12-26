@@ -3,7 +3,7 @@ use iced::{Alignment, Color, Element, Length, Theme};
 use zestloops_model::{Channel, ChannelId, Device, EffectSlot, MAX_SLOTS, MAX_TRACKS, MixerTrack, PatternId, Project, SlotId, TrackId};
 
 use crate::app::App;
-use crate::kit::{SMALL, chip, knob, label, menu_button, press_at, small_icon, tip};
+use crate::kit::{SMALL, chip, knob_about, label, menu_button, press_at, small_icon, tip};
 use crate::message::{DeviceChoice, Dock, Message, Popup};
 use crate::params;
 use crate::theme::{self, Look, colors, fade, mix, rgb};
@@ -55,7 +55,7 @@ impl App {
             .on_press(Message::OpenSlot(id));
         let open = press_at(open).right(move |at| Message::OpenPopup(Popup::Slot(id), at));
         let target = params::slot(id, "slot_mix");
-        let amount = self.shown(&target).map(|p| tip(knob(target, p, 20.0, color), "How much of the effect is heard"));
+        let amount = self.shown(&target).map(|p| knob_about(target, p, 20.0, color, "How much of the effect is heard"));
         let power = small_icon("power", "Switch on or off", if slot.enabled { Look::On } else { Look::Plain }, Some(Message::ToggleSlot(id)));
         let style = move |_: &Theme| container::Style {
             background: Some(c.raised.into()),

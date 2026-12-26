@@ -2,6 +2,8 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use iced::advanced::renderer::Headless;
+use iced::advanced::widget::Tree;
+use iced::advanced::widget::tree::Tag;
 use iced::{Point, Size, mouse};
 use iced_runtime::user_interface::{Cache, UserInterface};
 use iced_test::Simulator;
@@ -100,6 +102,32 @@ fn every_view_can_be_drawn() {
         shoot(&app, name);
         let _ = app.update(Message::CloseDialog);
     }
+}
+
+#[test]
+fn no_hover_label_covers_another() {
+    let label = Tree::new(zestloops::kit::tip(iced::widget::space::horizontal(), "One")).tag;
+    let mut app = app();
+    demo(&mut app);
+    let track = app.project().tracks[1].id;
+    let _ = app.update(Message::Effect(track, DeviceChoice::BuiltIn("eq")));
+    let channels: Vec<_> = app.project().channels.iter().map(|c| c.id).collect();
+    for channel in [channels[0], channels[4]] {
+        let _ = app.update(Message::Channel(channel));
+        for dock in Dock::ALL {
+            let _ = app.update(Message::Dock(dock));
+            let (labels, most) = labels_inside(&Tree::new(app.view()), label);
+            assert!(labels > 20, "{dock:?}: {labels}");
+            assert_eq!(most, 1, "a label inside a label on {dock:?}");
+        }
+    }
+}
+
+fn labels_inside(tree: &Tree, label: Tag) -> (usize, usize) {
+    let own = (tree.tag == label) as usize;
+    let inner = tree.children.iter().map(|child| labels_inside(child, label));
+    let (count, most) = inner.fold((0, 0), |a, b| (a.0 + b.0, a.1.max(b.1)));
+    (count + own, most + own)
 }
 
 #[test]

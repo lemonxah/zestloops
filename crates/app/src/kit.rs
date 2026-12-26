@@ -378,6 +378,11 @@ pub fn knob<'a>(target: ParamTarget, param: Param, size: f32, color: Color) -> E
     tip(control(target, param, Shape::Knob, Size::new(size, size), color), hint)
 }
 
+pub fn knob_about<'a>(target: ParamTarget, param: Param, size: f32, color: Color, about: &str) -> Element<'a, Message> {
+    let hint = format!("{about}: {}", param.text());
+    tip(control(target, param, Shape::Knob, Size::new(size, size), color), hint)
+}
+
 pub struct Meter {
     pub level: (f32, f32),
 }

@@ -12,7 +12,7 @@ use zestloops_model::{Channel, ChannelId, Pattern, TICKS_PER_STEP};
 use crate::app::{App, MeterKey};
 use crate::drag::Spot;
 use crate::kit::{
-    SMALL, TEXT, choose, icon_button, knob, label, letter, line, menu_button, meter, press_at, rounded, scroll_lines, text_button, tip,
+    SMALL, TEXT, choose, icon_button, knob, knob_about, label, letter, line, menu_button, meter, press_at, rounded, scroll_lines, text_button, tip,
 };
 use crate::layer::{Layers, fingerprint};
 use crate::message::{Message, Popup};
@@ -302,14 +302,9 @@ impl App {
         let c = colors();
         let (id, color) = (channel.id, rgb(channel.color));
         let target = params::channel_mix(id, "swing");
-        let swing: Element<Message> = match self.shown(&target) {
-            Some(param) => knob(target, param, 22.0, color),
-            None => space::horizontal().width(0).into(),
-        };
-        let swing = tip(
-            row![label("Swing share", SMALL, c.muted), swing].spacing(6).align_y(Alignment::Center),
-            format!("How much of the song's swing {} takes", channel.name),
-        );
+        let about = format!("How much of the song's swing {} takes", channel.name);
+        let swing = self.shown(&target).map(|param| knob_about(target, param, 22.0, color, &about));
+        let swing = row![tip(label("Swing share", SMALL, c.muted), about)].extend(swing).spacing(6).align_y(Alignment::Center);
         let values = if self.current_pattern().is_steps_only(id) {
             let (name, tint) = self.rack_graph.map_or(("Step values", c.text), |p| (p.name(), c.accent));
             menu_button(label(name, SMALL, tint).into(), "Velocity, pan and other values of each step", |at| {
@@ -372,10 +367,8 @@ impl App {
         }
         let counts: Vec<StepCount> = counts.into_iter().map(StepCount).collect();
         let swing = params::target(zestloops_model::ParamOwner::Project, "swing");
-        let swing_knob: Element<Message> = match params::get(project, &self.controller.plugins, &swing) {
-            Some(param) => knob(swing, param, 22.0, c.accent),
-            None => space::horizontal().into(),
-        };
+        let about = "Swing of all channels";
+        let swing_knob = params::get(project, &self.controller.plugins, &swing).map(|param| knob_about(swing, param, 22.0, c.accent, about));
         let names = self.groups();
         let groups: Element<Message> = if names.is_empty() {
             space::horizontal().width(0).into()
@@ -390,7 +383,7 @@ impl App {
             label(format!("{} ({place} of {})", pattern.name, project.patterns.len()), TEXT, c.text),
             tip(choose(counts, Some(StepCount(pattern.steps)), 104, |s| Message::PatternSteps(s.0)), "Length of this pattern"),
         ];
-        let swing = tip(row![label("Song swing", SMALL, c.muted), swing_knob].spacing(6).align_y(Alignment::Center), "Swing of all channels");
+        let swing = row![tip(label("Song swing", SMALL, c.muted), about)].extend(swing_knob).spacing(6).align_y(Alignment::Center);
         let bar = row![length.spacing(8).align_y(Alignment::Center), swing, groups]
             .extend(self.current_channel().map(|channel| self.channel_tools(channel)))
             .spacing(14)

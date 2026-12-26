@@ -6,6 +6,14 @@
 
 ZestLoops is a pattern-based music production program for Linux, written in Rust with an iced interface. Songs are made from step patterns, notes, audio clips and automation, arranged on a timeline and mixed on mixer tracks with effects and plugins.
 
+![Song tracks with pattern, audio and automation clips above the rack with its step buttons](images/screenshots/song.png)
+
+| | |
+| --- | --- |
+| Notes<br>![Chords in the note editor with their velocities below](images/screenshots/notes.png) | Mixer<br>![Mixer tracks with levels, and the effects and routes of one track](images/screenshots/mixer.png) |
+| Synth<br>![The controls of the Synth instrument](images/screenshots/synth.png) | Drum Pads<br>![Sixteen pads with their sounds and keys](images/screenshots/pads.png) |
+| Equaliser<br>![An equaliser curve over the spectrum of the track](images/screenshots/equaliser.png) | Analysis<br>![Spectrum, oscilloscope, stereo picture and loudness](images/screenshots/analysis.png) |
+
 ## What it does
 
 | Part | Contents |
@@ -276,6 +284,8 @@ just test-installed
 ```
 
 `just test-installed` loads the plugins installed on the machine.
+
+`just screenshots` draws the pictures on this page again from a demo song in `crates/app/examples/screenshots.rs`. It needs ImageMagick.
 
 ## Branches and releases
 
