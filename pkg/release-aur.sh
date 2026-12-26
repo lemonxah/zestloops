@@ -24,6 +24,10 @@ cd "$(dirname "$0")/.."
 
 WORK=$(mktemp -d "${ZESTLOOPS_AUR_WORK:-/var/tmp}/zestloops-aur.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
+if [ -n "${AUR_SSH_KEY:-}" ]; then
+    (umask 077 && printf '%s\n' "$AUR_SSH_KEY" > "$WORK/key")
+    export GIT_SSH_COMMAND="ssh -i $WORK/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$PWD/pkg/aur-known-hosts"
+fi
 git clone --quiet "ssh://aur@aur.archlinux.org/$NAME.git" "$WORK/aur"
 cp "pkg/$NAME/PKGBUILD" "$WORK/aur/PKGBUILD"
 printf '%s\n' '*' '!.gitignore' '!.SRCINFO' '!PKGBUILD' > "$WORK/aur/.gitignore"
@@ -35,14 +39,30 @@ if [ "$NAME" = zestloops ]; then
     SUM=$(sha256sum "$WORK/aur/$NAME-$VERSION.tar.gz" | cut -d' ' -f1)
     sed -i "s/^sha256sums=.*/sha256sums=('$SUM')/" "$WORK/aur/PKGBUILD"
 else
-    git clone --quiet --bare --filter=blob:none --branch dev "https://github.com/$REPO.git" "$WORK/count"
-    VERSION="r$(git -C "$WORK/count" rev-list --count dev).$(git -C "$WORK/count" rev-parse --short=7 dev)"
-    sed -i "s/^pkgver=.*/pkgver=$VERSION/" "$WORK/aur/PKGBUILD"
+    read -r TAG COMMIT FILE <<< "$(gh api "repos/$REPO/releases?per_page=100" --jq '
+        [.[] | select(.tag_name | startswith("dev-build-"))
+             | . + {file: ([.assets[].name | select(endswith("-x86_64-linux.tar.gz"))][0])}
+             | select(.file)]
+        | sort_by(.published_at) | last // empty | "\(.tag_name) \(.target_commitish) \(.file)"')"
+    [ -n "$TAG" ] || die "there is no dev build with an archive"
+    BUILT="${FILE#zestloops-}"
+    BUILT="${BUILT%-x86_64-linux.tar.gz}"
+    git clone --quiet --bare --filter=tree:0 --branch dev "https://github.com/$REPO.git" "$WORK/count"
+    VERSION="${BUILT%%-*}.dev.r$(git -C "$WORK/count" rev-list --count "$COMMIT").g${COMMIT::7}"
+    curl -fsSL --retry 5 -o "$WORK/aur/$FILE" "https://github.com/$REPO/releases/download/$TAG/$FILE"
+    SUM=$(sha256sum "$WORK/aur/$FILE" | cut -d' ' -f1)
+    sed -i -e "s/^_version=.*/_version=$BUILT/" -e "s/^_tag=.*/_tag=$TAG/" -e "s/^pkgver=.*/pkgver=$VERSION/" \
+        -e "s/^sha256sums=.*/sha256sums=('$SUM')/" "$WORK/aur/PKGBUILD"
 fi
 
 cd "$WORK/aur"
 [ -z "$BUILD" ] || makepkg --force --noconfirm
-makepkg --printsrcinfo > .SRCINFO
+if command -v makepkg >/dev/null; then
+    makepkg --printsrcinfo > .SRCINFO
+else
+    docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/aur" -w /aur docker.io/library/archlinux:base-devel \
+        makepkg --printsrcinfo > .SRCINFO
+fi
 git add .gitignore PKGBUILD .SRCINFO
 if git diff --cached --quiet; then
     echo "The AUR package $NAME is already at $VERSION"

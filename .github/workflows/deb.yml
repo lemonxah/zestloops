@@ -76,9 +76,8 @@ jobs:
         run: |
           version=$(grep '^version' Cargo.toml | head -1 | sed 's/.*"\(.*\)".*/\1/')
           dir="zestloops-${version}-x86_64-linux"
-          mkdir "$dir"
-          install -m755 target/deb-debian-12/release/zestloops target/deb-debian-12/release/zestloops-plugin-host "$dir/"
-          strip "$dir/zestloops" "$dir/zestloops-plugin-host"
+          pkg/stage.sh "$dir" target/deb-debian-12/release
+          strip "$dir/bin/zestloops" "$dir/lib/zestloops/zestloops-plugin-host"
           cp LICENSE "$dir/"
           cp crates/plugin-host/LICENSE "$dir/LICENSE-plugin-host"
           tar -czf "$dir.tar.gz" "$dir"

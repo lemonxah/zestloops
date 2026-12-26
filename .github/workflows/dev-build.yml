@@ -112,3 +112,22 @@ jobs:
       artifacts: rpm-*
       version: ${{ needs.plan.outputs.version }}
       commit: ${{ github.sha }}
+
+  aur:
+    name: Update zestloops-dev in the AUR
+    needs: publish-deb
+    if: ${{ !cancelled() && needs.publish-deb.result == 'success' }}
+    runs-on: ubuntu-24.04
+    env:
+      AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+        if: env.AUR_SSH_KEY != ''
+      - name: Point the package at this build
+        if: env.AUR_SSH_KEY != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: pkg/release-aur.sh zestloops-dev
+      - name: Say why nothing was done
+        if: env.AUR_SSH_KEY == ''
+        run: echo "::warning::zestloops-dev was not updated in the AUR because the secret AUR_SSH_KEY is not set"

@@ -77,7 +77,7 @@ row "Any distro (AppImage)" "zestloops-*.AppImage"
 row "Debian 12, Ubuntu 24.04" "*-debian12_amd64.deb"
 row "Debian 13" "*-debian13_amd64.deb"
 row "Fedora" "zestloops-*.rpm"
-row "Programs only" "zestloops-*-x86_64-linux.tar.gz"
+row "Archive" "zestloops-*-x86_64-linux.tar.gz"
 
 if [ "$READY" = true ]; then
     STATE="Commit: $COMMIT"

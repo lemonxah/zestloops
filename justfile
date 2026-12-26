@@ -27,7 +27,7 @@ preflight: test lint
 release version message="":
     pkg/release.sh {{quote(version)}} {{quote(message)}}
 
-[doc('Update the AUR package zestloops, or zestloops-dev from the dev branch: just aur zestloops-dev. Options: --build, --no-push')]
+[doc('Update the AUR package zestloops, or zestloops-dev from the latest dev build: just aur zestloops-dev. Options: --build, --no-push')]
 aur package="zestloops" *options:
     pkg/release-aur.sh {{package}} {{options}}
 
