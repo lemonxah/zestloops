@@ -6,8 +6,6 @@
 
 ZestLoops is a pattern-based music production program for Linux, written in Rust with an iced interface. Songs are made from step patterns, notes, audio clips and automation, arranged on a timeline and mixed on mixer tracks with effects and plugins.
 
-Version 0.1.0. It has not been released, and there are no packages.
-
 ## What it does
 
 | Part | Contents |
@@ -42,9 +40,20 @@ Neither program is required.
 | [ZestBay](https://github.com/lemonxah/zestbay) | ZestLoops sends its tempo and time signature to ZestBay. ZestBay's plugins follow play, stop and position.<br>ZestLoops' commands can be bound to keys, OSC and the tray in ZestBay.<br>Connections that ZestBay's exclusive mode removes are made again through ZestBay.<br>ZestBay's extra plugin folders are scanned, and its plugin presets are offered.<br>A project can name a ZestBay session. ZestLoops asks whether to switch when the project is opened.<br>The plugins of a mixer track can be moved to ZestBay |
 | ZestKeys | Its instruments are listed in their own group in the browser. ZestKeys Drums shows the drum names on the keys in the note editor.<br>The template "ZestKeys band" starts a project with its drums, bass, piano and strings.<br>The plugin's page chooses its factory presets, by name if the installed ZestKeys provides the names and by number if not.<br>The tempo knobs of ZestKeys Guitar and ZestKeys Synth follow the song. This can be switched off on the plugin's page |
 
+## Packages
+
+| Kind | Built from | Where |
+| --- | --- | --- |
+| Release | `main` | [Latest release](https://github.com/lemonxah/zestloops/releases/latest), and `zestloops` in the AUR |
+| Dev build | Each push to `dev` | [Dev builds](https://github.com/lemonxah/zestloops/releases?q=tag%3Adev-build). The last 10 are kept |
+| Nightly | `dev`, at night if it changed | [Nightly builds](https://github.com/lemonxah/zestloops/releases?q=tag%3Anightly). The last 14 are kept |
+| Source build of `dev` | `dev` | `zestloops-git` in the AUR |
+
+Releases, dev builds and nightlies have an AppImage, a `.deb` for Debian 12 and Ubuntu 24.04, a `.deb` for Debian 13, an `.rpm` for Fedora and an archive with the programs only. All are for x86_64.
+
 ## Requirements
 
-- PipeWire with its JACK library, or a JACK server
+- PipeWire with its JACK library, or a JACK server. The package with the library is called `pipewire-jack` on Arch, Debian and Ubuntu and `pipewire-jack-audio-connection-kit` on Fedora. The AppImage has its own copy
 - X11 or XWayland for plugin windows
 - lilv for LV2 plugins
 - `ffmpeg` for export as Ogg Vorbis, Opus or MP3. For MP3, `lame` is used when it is installed. WAV and FLAC need neither
@@ -55,8 +64,8 @@ To build:
 - Rust 1.97 or later
 - `just`
 - Development files for JACK, lilv and X11
-- The [ZestBay](https://github.com/lemonxah/zestbay) repository in a folder named `zestbay` beside this one, for the crate `zestbay-ctl`
-- Access to the [zest-host](https://github.com/lemonxah/zest-host) repository, which has the plugin hosting code. Cargo downloads it
+
+Cargo downloads the plugin hosting code from [zest-host](https://github.com/lemonxah/zest-host) and the crate `zestbay-ctl` from [ZestBay](https://github.com/lemonxah/zestbay).
 
 ## Build and run
 
@@ -64,6 +73,8 @@ To build:
 just build
 just run
 ```
+
+ZestLoops uses PipeWire's JACK library when no JACK server runs. `ZESTLOOPS_JACK_LIBRARY` names another file to use instead.
 
 `just install` copies the program into `/usr` with `sudo`. `just uninstall` removes it. `just` lists all commands.
 
@@ -266,6 +277,16 @@ just test-installed
 ```
 
 `just test-installed` loads the plugins installed on the machine.
+
+## Branches and releases
+
+Changes go to `dev`. `main` is locked: it takes pull requests with passing checks only.
+
+1. `just release 0.2.0` on `dev` runs the tests, sets the version, pushes and opens the pull request into `main`.
+2. Merging it makes GitHub tag the version, publish the release and build the packages.
+3. `just aur` then updates `zestloops` in the AUR. `just aur zestloops-git` updates the other AUR package, which is only needed when its `PKGBUILD` has changed.
+
+`just deb`, `just rpm` and `just appimage` build the packages in containers, into `target`.
 
 ## Licence
 

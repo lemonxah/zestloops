@@ -1,0 +1,114 @@
+name: Dev build
+
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dev-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: Name the build
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(.github/scripts/plan-version.sh dev-build "$GITHUB_SHA")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Packages for \`$version\` are under Artifacts on this page for 14 days. They are also at $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases?q=tag%3Adev-build" >> "$GITHUB_STEP_SUMMARY"
+
+  announce:
+    name: Create the release
+    needs: plan
+    if: github.ref == 'refs/heads/dev'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish-prerelease.yml
+    with:
+      channel: dev-build
+      kind: start
+      version: ${{ needs.plan.outputs.version }}
+      commit: ${{ github.sha }}
+
+  appimage:
+    name: AppImage
+    needs: plan
+    permissions:
+      contents: write
+    uses: ./.github/workflows/appimage.yml
+    with:
+      version: ${{ needs.plan.outputs.version }}
+      ref: ${{ github.sha }}
+
+  deb:
+    name: Debian
+    needs: plan
+    permissions:
+      contents: write
+    uses: ./.github/workflows/deb.yml
+    with:
+      version: ${{ needs.plan.outputs.version }}
+      ref: ${{ github.sha }}
+
+  rpm:
+    name: Fedora
+    needs: plan
+    permissions:
+      contents: write
+    uses: ./.github/workflows/rpm.yml
+    with:
+      version: ${{ needs.plan.outputs.version }}
+      ref: ${{ github.sha }}
+
+  publish-appimage:
+    name: Publish AppImage
+    needs: [plan, announce, appimage]
+    if: ${{ !cancelled() && needs.appimage.result == 'success' && github.ref == 'refs/heads/dev' }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish-prerelease.yml
+    with:
+      channel: dev-build
+      kind: appimage
+      artifacts: appimage
+      version: ${{ needs.plan.outputs.version }}
+      commit: ${{ github.sha }}
+
+  publish-deb:
+    name: Publish Debian
+    needs: [plan, deb, publish-appimage]
+    if: ${{ !cancelled() && needs.deb.result == 'success' && github.ref == 'refs/heads/dev' }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish-prerelease.yml
+    with:
+      channel: dev-build
+      kind: deb
+      artifacts: '{deb-*,executables-*}'
+      version: ${{ needs.plan.outputs.version }}
+      commit: ${{ github.sha }}
+
+  publish-rpm:
+    name: Publish Fedora
+    needs: [plan, rpm, publish-deb]
+    if: ${{ !cancelled() && needs.rpm.result == 'success' && github.ref == 'refs/heads/dev' }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish-prerelease.yml
+    with:
+      channel: dev-build
+      kind: rpm
+      artifacts: rpm-*
+      version: ${{ needs.plan.outputs.version }}
+      commit: ${{ github.sha }}

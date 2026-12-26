@@ -1,0 +1,129 @@
+name: Nightly
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Look for changes since the last nightly
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      build: ${{ steps.plan.outputs.build }}
+      commit: ${{ steps.plan.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: dev
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          commit=$(git rev-parse HEAD)
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          version=$(.github/scripts/plan-version.sh nightly "$commit")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          notes=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name | startswith("nightly")) | .body')
+          if grep -qF "Commit: $commit" <<< "$notes"; then
+            echo "Nothing new on dev since the last nightly" >> "$GITHUB_STEP_SUMMARY"
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  announce:
+    name: Create the release
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish-prerelease.yml
+    with:
+      channel: nightly
+      kind: start
+      version: ${{ needs.plan.outputs.version }}
+      commit: ${{ needs.plan.outputs.commit }}
+
+  appimage:
+    name: AppImage
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/appimage.yml
+    with:
+      version: ${{ needs.plan.outputs.version }}
+      ref: ${{ needs.plan.outputs.commit }}
+
+  deb:
+    name: Debian
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/deb.yml
+    with:
+      version: ${{ needs.plan.outputs.version }}
+      ref: ${{ needs.plan.outputs.commit }}
+
+  rpm:
+    name: Fedora
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/rpm.yml
+    with:
+      version: ${{ needs.plan.outputs.version }}
+      ref: ${{ needs.plan.outputs.commit }}
+
+  publish-appimage:
+    name: Publish AppImage
+    needs: [plan, announce, appimage]
+    if: ${{ !cancelled() && needs.appimage.result == 'success' }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish-prerelease.yml
+    with:
+      channel: nightly
+      kind: appimage
+      artifacts: appimage
+      version: ${{ needs.plan.outputs.version }}
+      commit: ${{ needs.plan.outputs.commit }}
+
+  publish-deb:
+    name: Publish Debian
+    needs: [plan, deb, publish-appimage]
+    if: ${{ !cancelled() && needs.deb.result == 'success' }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish-prerelease.yml
+    with:
+      channel: nightly
+      kind: deb
+      artifacts: '{deb-*,executables-*}'
+      version: ${{ needs.plan.outputs.version }}
+      commit: ${{ needs.plan.outputs.commit }}
+
+  publish-rpm:
+    name: Publish Fedora
+    needs: [plan, rpm, publish-deb]
+    if: ${{ !cancelled() && needs.rpm.result == 'success' }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish-prerelease.yml
+    with:
+      channel: nightly
+      kind: rpm
+      artifacts: rpm-*
+      version: ${{ needs.plan.outputs.version }}
+      commit: ${{ needs.plan.outputs.commit }}
