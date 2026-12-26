@@ -15,8 +15,8 @@ zeststepper-dsp = { path = "crates/dsp" }
 zeststepper-engine = { path = "crates/engine" }
 zeststepper-audio = { path = "crates/audio" }
 zeststepper-link = { path = "crates/link" }
-zest-host = { git = "https://github.com/lemonxah/zest-host", rev = "21bbb8c2a44706f97b51a092f423a42d65970ba2" }
-zest-host-ipc = { git = "https://github.com/lemonxah/zest-host", rev = "21bbb8c2a44706f97b51a092f423a42d65970ba2" }
+zest-host = { git = "https://github.com/lemonxah/zest-host", rev = "5e6e93d0d0ac72a0911ad438525486b4d9b1355f" }
+zest-host-ipc = { git = "https://github.com/lemonxah/zest-host", rev = "5e6e93d0d0ac72a0911ad438525486b4d9b1355f" }
 zestbay-ctl = { path = "../zestbay/crates/zestbay-ctl" }
 base64 = "0.22"
 hound = "3.5"
